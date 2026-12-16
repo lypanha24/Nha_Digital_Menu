@@ -1,0 +1,10 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Local uploaded menu images (keep folder tracked)
+uploads/menu/*
+!uploads/menu/.gitkeep
