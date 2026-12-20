@@ -1,71 +1,137 @@
 # Sauber Digital Menu (Pure PHP + MySQL)
 
-ប្រព័ន្ធ **QR Digital Menu & Real-Time Service Alert** សម្រាប់ហាងកាហ្វេ និងភោជនីយដ្ឋាន សរសេរដោយ **Pure PHP + MySQL (PDO) + HTML/CSS/JavaScript** (មិនបាច់ Install Framework ឬ Composer)។
+ប្រព័ន្ធ **QR Digital Menu, Live Kitchen/Service Display, Cashier POS & Admin Panel** សម្រាប់ហាងកាហ្វេ និងភោជនីយដ្ឋាន សរសេរដោយ **Pure PHP 8+ + MySQL/MariaDB (PDO) + HTML/CSS/JavaScript** (មិនបាច់ Install Framework, Composer ឬ Node.js ទេ)។
 
-## មុខងារសំខាន់ៗ
-- **Customer Mobile Menu (Scan QR)**: Scan QR តាមតុ, មើល Menu ២ ភាសា (ខ្មែរ/English), ស្វែងរក, ជ្រើស S/M/L ស្ករ ទឹកកក និង Topping តាមមុខទំនិញ, កុម្ម៉ង់, តាមដានស្ថានភាព Order Live និងចុច **ហៅបុគ្គលិក / សុំគិតលុយ**។
-- **Service Live Alert Dashboard (`service/index.php`)**: បើកលើ Tablet ឬ PC នៅតុ Service ឆែក Order ថ្មីរាល់ 3 វិនាទី លោតសំឡេងរោទិ៍ (**Web Audio Alert**) និងកាតក្រហមភ្លឹបភ្លែតពេលភ្ញៀវហៅបុគ្គលិក។
-- **Admin Panel (`admin/login.php`)**: ផ្ទាំងសង្ខេបការលក់ប្រចាំថ្ងៃ, បន្ថែម/លុប Menu & Upload រូបភាព, បិទ/បើកទំនិញអស់ស្តុក, និង **បង្កើត/Print QR Code តាមតុ** ដោយស្វ័យប្រវត្តិ។
+---
 
-## របៀបដំឡើង និង Run (XAMPP / Laragon)
-1. ចម្លង Folder `Sauber Digital Menu` ទៅដាក់ក្នុង `C:\xampp\htdocs\sauber-menu` (ឬ `C:\laragon\www\sauber-menu`)។
-2. បើក **Apache** និង **MySQL** ក្នុង XAMPP / Laragon។
-3. ចូល **phpMyAdmin** → Import ឯកសារ `database/sauber_menu.sql` (វានឹងបង្កើត Database `sauber_digital_menu` និងទិន្នន័យគំរូស្វ័យប្រវត្តិ)។
-4. បើ MySQL របស់អ្នកមាន Password សូមកែក្នុង `config/db.php`។
-5. សាកបើកក្នុង Browser៖
-   - **ទំព័រភ្ញៀវ (Customer)**: ចូល Admin → តុ & QR Code → សាកបើក ឬ Scan QR របស់តុ។
-   - **ទំព័រ Service Alert**: `http://localhost/sauber-menu/service/index.php` *(ចុចប៊ូតុង "បើកសំឡេង Alert" ១ ដង)*
-   - **ទំព័រ Admin**: `http://localhost/sauber-menu/admin/login.php` *(Existing default accounts must change the password on first login.)*
+## ✨ មុខងារសំខាន់ៗ (Key Features)
 
-## Phase 1 upgrade
-- Existing database: import database/phase1_migration.sql once (safe to repeat).
-- Configure PUBLIC_BASE_URL in config/local.php for LAN QR links. Use the host IP and URL-encoded path.
-- For a fresh empty admins table set INITIAL_ADMIN_PASSWORD in config/local.php before opening login. Existing default-password users must change it on login.
-- Service dashboard requires authenticated owner/staff. Keep Apache and MySQL running.
+### 1. Customer Mobile Menu (អេក្រង់ភ្ញៀវ Scan QR)
+- **QR Table Binding Security**: ភ្ញៀវ Scan QR Code តាមតុ ទើបមានសិទ្ធិកម្ម៉ង់ (លាក់ QR Key ចេញពី URL ស្វ័យប្រវត្តិ និងផុតសុពលភាពពេលបុគ្គលិកសម្គាល់តុទំនេរ ឬប្ដូរ QR Key)។
+- **Modern Mobile App UX**:
+  - ប្ដូរភាសា **ខ្មែរ / English** និង **Light / Dark Mode** ភ្លាមៗ។
+  - **Auto-Slide Popular Carousel** សម្រាប់មុខទំនិញពេញនិយម, **Sticky Search + Category Bar** និងប៊ូតុង `✕` សម្អាតការស្វែងរក។
+  - ជម្រើសភេសជ្ជៈ **Size (S/M/L), Sugar, Ice, Toppings** តាមមុខទំនិញនីមួយៗ។
+  - បង្ហាញចំនួនក្នុងកន្ត្រក & ប៊ូតុង **`− / +`** ផ្ទាល់លើកាតទំនិញ, ចលនា **`+1` Arc** ចូលកន្ត្រក, ប៊ូតុង **`សម្អាតទាំងអស់ (Clear All)`** (2-tap confirm) និងលុបតាមមុខទំនិញនីមួយៗ។
+  - បង្ហាញតម្លៃទាំង **USD (`$`)** និង **ប្រាក់រៀល (`៛`)** តាមអត្រាប្ដូរប្រាក់របស់ហាង។
+  - **Live Active Order Banner** នៅលើទំព័រ Menu + ទំព័រតាមដានស្ថានភាព Order Live 5 ដំណាក់កាល + ប្រវត្តិ Order 30 ថ្ងៃ និងហៅសេវាកម្ម (ហៅបុគ្គលិក, សុំគិតលុយ, សុំទឹក)។
 
-## Phase 2
-On an existing XAMPP MariaDB database, apply database/phase2_migration.sql after Phase 1. Fresh installs use database/sauber_menu.sql.
-Sign in again after upgrading. Owners manage menu items, categories, tables and accounts at admin/users.php. Staff use service/index.php.
-New or reset passwords are temporary. Account changes revoke existing sessions. Deactivate accounts to preserve records.
+### 2. Service Dashboard & Kitchen Display
+- **Service Dashboard (`/service/dashboard`)**: គ្រប់គ្រងស្ថានភាពតុ (ទំនេរ / កំពុងប្រើ), តាមដាន Order តាមតុ, ដោះស្រាយសំណើភ្ញៀវ និងបន្លឺសំឡេងរោទិ៍ (**Web Audio Alert**) រៀងរាល់ 8 វិនាទីពេលមានកម្ម៉ង់ ឬសំណើថ្មី។
+- **Kitchen Display (`/service/kitchen`)**: បង្ហាញ Order តាមជួរ (`New` → `Preparing` → `Ready`) តាមលំដាប់មុន-ក្រោយ និងអាច Print **Kitchen Ticket** (`/service/ticket?id=...`)។
 
-## Phase 3 — Customer Menu
-- សម្រាប់ Database ដែលមានស្រាប់ Import ឯកសារ database/phase3_migration.sql បន្ទាប់ពី Phase 1 និង Phase 2។ ការដំឡើងថ្មីប្រើ database/sauber_menu.sql។
-- Customer Menu មានទម្រង់ Mobile App, ភាសាខ្មែរ/អង់គ្លេស, ស្វែងរក, កន្ត្រកបែងចែកតាមជម្រើសទំនិញ, និងការតាមដានស្ថានភាព Order។
-- ក្នុង Admin → Menu Management, បើកជម្រើសភេសជ្ជៈរួចកំណត់តម្លៃបន្ថែម/បញ្ចុះតម្លៃទំហំ S/L និង Topping។ ទំហំ M ប្រើតម្លៃដើម។ ទិន្នន័យគំរូនៃ Phase 3 ចាប់ផ្ដើមជាមួយតម្លៃបន្ថែម $0.00។
-- ទំព័រ Order History បង្ហាញការកម្ម៉ង់របស់ Browser នេះនៅតុដែលកំពុងប្រើក្នុងរយៈពេល 30 ថ្ងៃ និងការកម្ម៉ង់មិនទាន់ទូទាត់។ អាចបោះពុម្ពវិក្កយបត្ររួម។ ប្រវត្តិចាស់ដែលមិនមានលេខសម្គាល់ភ្ញៀវនៅតែអាចតាមដានតាមតំណ Order Status ដើម។
+### 3. Cashier & Receipt (`/cashier/dashboard`)
+- បូកសរុប Order មិនទាន់ទូទាត់ទាំងអស់ក្នុងតុតែមួយ (ទាមទារឱ្យ Order ទាំងអស់មានស្ថានភាព `SERVED` ជាមុន)។
+- គាំទ្រ **Discount** (ភាគរយ `%` ឬជា `$`), អត្រាប្ដូរប្រាក់ **KHR/USD**, ការទូទាត់ **Cash / KHQR** (ជា USD ឬ KHR) និងគណនាប្រាក់អាប់ស្វ័យប្រវត្តិដោយប្រើ PHP `bcmath`។
+- បោះពុម្ពវិក្កយបត្រ **80mm Thermal Printer** ឬទាញយកវិក្កយបត្រជា **រូបភាព PNG** ផ្ទាល់។
 
-## Phase 4 — Service Dashboard & Kitchen Display
-- Database ដែលមានស្រាប់៖ Import database/phase4_migration.sql បន្ទាប់ពី Phase 3។ ការដំឡើងថ្មីប្រើ database/sauber_menu.sql ដដែល។
-- Service Dashboard: service/index.php ចូលដោយគណនី Owner ឬ Staff។ បង្ហាញការកម្ម៉ង់តាមតុ ច្រោះតាមស្ថានភាព និងសំណើសេវាកម្មពីភ្ញៀវ។
-- តុត្រូវបានសម្គាល់ដោយស្វ័យប្រវត្តិថាកំពុងប្រើពេលមានកម្ម៉ង់ ឬសំណើពីភ្ញៀវ។ បុគ្គលិកអាចសម្គាល់តុមានភ្ញៀវមុនកម្ម៉ង់ ហើយចុចសម្គាល់ទំនេរបន្ទាប់ពីបញ្ចប់ Order និងសំណើទាំងអស់។ តុដែលបានទូទាត់នៅតែមានស្ថានភាពកំពុងប្រើរហូតដល់បុគ្គលិកសម្គាល់ទំនេរ។
-- Kitchen Display: service/kitchen.php បង្ហាញកម្ម៉ង់ថ្មី កំពុងរៀបចំ និងរួចរាល់តាមលំដាប់ពេលកម្ម៉ង់។ Kitchen ទទួលកម្ម៉ង់ និងសម្គាល់រួចរាល់ ខណៈ Service បន្តបម្រើ និងទូទាត់។ អាចចុច Print ក្នុងកម្ម៉ង់ ដើម្បីបោះពុម្ព Kitchen Ticket ដោយប្រើ Printer របស់ Browser។
-- ចុចបើកសំឡេងមួយដងនៅលើអេក្រង់នីមួយៗក្រោយបើក Dashboard។ សំឡេងរោទ៍រៀងរាល់ 8 វិនាទីនៅពេលមានកម្ម៉ង់មិនទាន់ទទួល ឬសំណើមិនទាន់ដោះស្រាយ (Service)។ ពេល Server ដាច់ការតភ្ជាប់ Dashboard បង្ហាញ Offline និងរក្សាទិន្នន័យចុងក្រោយ រួចភ្ជាប់ឡើងវិញដោយស្វ័យប្រវត្តិ។
+### 4. Admin Panel (`/admin/dashboard`)
+- គ្រប់គ្រង **Menu Items** (Upload រូបភាព + លុបរូបចាស់ស្វ័យប្រវត្តិ + កំណត់ Drink Customization), **Categories** (Lucide Icon Picker), **Tables & QR Codes** (Print / Save PNG / Rotate QR Key), និង **User Accounts** (`Owner` / `Staff`)។
+- **Sales Report (`/admin/sales`)**: របាយការណ៍លក់ប្រចាំថ្ងៃ/ខែ/តាមរយៈពេល, តារាងទំនិញលក់ដាច់ និង Export **CSV**។
+- **System Settings (`/admin/settings`)**: កែឈ្មោះហាង, Logo, ពណ៌ Theme Color, Display Mode (`Default`, `Light`, `Dark`), អត្រាប្ដូរប្រាក់ និង QR Base URL។
+- **Database Backup (`/admin/backup`)**: ទាញយកឯកសារ Backup `.sql` ដោយផ្ទាល់។
 
-## QR table access security
-- Existing databases: apply database/qr_access_migration.sql; fresh installs use database/sauber_menu.sql. Opening the owner QR management page securely generates any missing table keys.
-- Print the new QR cards for every table. Previous QR cards containing only a table code no longer grant ordering access.
-- Customer scans bind the browser session to the exact active table and remove the QR key from the visible URL. Menu, history, order submission and service requests check the binding at the server. Table release invalidates the old visit's session.
-- Owners can rotate a table QR key from QR management if it has been copied or exposed; replace the printed card after rotation. Existing QR images or links containing the correct key can still be reused until rotated, so a static QR does not establish physical presence.
-- Individual order status links remain available with their existing order code.
+---
 
-## Phase 5 — Cashier, Payment and Receipt
-- Import database/phase5_migration.sql after the previous migrations. Fresh installs use database/sauber_menu.sql. PHP BCMath is used for exact proportional discount allocation (enabled in the XAMPP installation).
-- Owner and Staff can open cashier/index.php. All outstanding orders on a selected table are combined; they must all be SERVED before checkout. Service's former Paid action now opens Cashier.
-- Select a fixed USD or percentage discount, enter the store's KHR-per-USD exchange rate, choose Cash or KHQR and USD or KHR. KHR is rounded to the nearest whole riel. Cash change is computed in the selected tender currency.
-- The initial exchange rate is 4,000 KHR per USD as an editable default; subsequent bills default to the last recorded rate. It is a store-entered rate, not a market feed.
-- KHQR is recorded manually: the cashier must verify the payment in their banking application and enter a unique transfer reference. No bank API integration is configured.
-- Successful checkout creates an immutable receipt, allocates the discount across orders, marks those orders paid and resolves outstanding request-bill alerts. The table stays occupied until staff marks it free.
-- Receipt print layout targets an 80 mm thermal printer. Select the appropriate paper width in the browser/printer settings. Reprint from Cashier's recent receipts or Admin sales.
-- Owner reports at admin/sales.php show daily and monthly gross, discounts, net revenue and payment breakdown. Legacy paid orders are included at their original recorded total without double counting.
+## 🛠️ តម្រូវការប្រព័ន្ធ (Requirements)
 
-- Cashier receipt includes a direct PNG download in addition to the print option. Authenticated staff pages share live order/service notifications; pending alerts stay visible until accepted or resolved. Sound can be enabled from the alert panel or Service controls.
+- **XAMPP** ឬ **Laragon** (Apache + MySQL/MariaDB)
+- **PHP 8.1+** ជាមួយ Extensions: `pdo_mysql`, `bcmath`, `mbstring`, `fileinfo` (មានស្រាប់ក្នុង XAMPP)
+- Apache បើក `mod_rewrite` និង `AllowOverride All` (សម្រាប់ Clean URLs)
 
-## Phase 6
-Apply database/phase6_migration.sql. Owner Settings controls shop name, receipt contact/footer, default KHR rate and optional QR base URL. Sales supports date ranges, CSV, daily revenue and top items. Owner Backup downloads a consistent SQL snapshot; restore into a separate database through phpMyAdmin. Keep backups private (contain QR credentials and account hashes). Menu image uploads are files and should be copied separately.
+---
 
-## Clean URLs (Apache)
-Use /menu, /history, /order, /admin/login, /admin/dashboard, /service/dashboard, /service/kitchen, /cashier/dashboard, and /cashier/receipt. Legacy .php page URLs redirect with their original query parameters. QR credentials and API authorization are unchanged. Apache mod_rewrite and AllowOverride All must be enabled. If the installation directory changes, update RewriteBase in the root .htaccess to the new URL path.
+## 🚀 របៀបដំឡើង និងប្រើប្រាស់ (Quick Start Setup)
 
-Theme color: apply database/theme_migration.sql on existing installations. Owner can select a theme or restore the original palette in System Settings. The app derives readable button shades and retains semantic status colors and monochrome print layouts.
+### ជំហានទី ១៖ ទាញយក Project
+Clone ឬចម្លង Folder Project ទៅដាក់ក្នុង `htdocs` របស់ XAMPP ឧទាហរណ៍៖
+```text
+C:\xampp\htdocs\Degital Menu
+```
+> **ចំណាំសំខាន់ (Folder Name & `.htaccess`)**៖
+> ប្រសិនបើអ្នកដាក់ឈ្មោះ Folder ផ្សេង (ឧ. `C:\xampp\htdocs\sauber-menu`) សូមបើកឯកសារ `.htaccess` នៅជាន់លើបង្អស់ រួចកែបន្ទាត់ទី 3 ឱ្យត្រូវតាមឈ្មោះ Folder របស់អ្នក៖
+> ```apache
+> RewriteBase "/sauber-menu/"
+> ```
 
-Display mode: apply database/display_mode_migration.sql to existing databases. Owner settings controls Default, Light or Dark globally. The mode is independent of the store accent; print and saved receipts remain readable on white paper.
+### ជំហានទី ២៖ បើក XAMPP និង Import Database
+1. បើក **Apache** និង **MySQL** ក្នុង XAMPP Control Panel។
+2. ចូល **phpMyAdmin** (`http://localhost/phpmyadmin`) → ចុច **Import** → ជ្រើសឯកសារ `database/sauber_menu.sql` → ចុច **Go**។
+   - វានឹងបង្កើត Database ឈ្មោះ `sauber_digital_menu` ព្រមទាំងតុ និង Menu គំរូដោយស្វ័យប្រវត្តិ។
+3. ប្រសិនបើ MySQL របស់អ្នកមាន Password សូមកែ `DB_USER` / `DB_PASS` ក្នុង `config/db.php`។
+
+### ជំហានទី ៣៖ បង្កើតឯកសារ `config/local.php` (សំខាន់សម្រាប់ដំឡើងថ្មី!)
+ឯកសារ `config/local.php` ត្រូវបានដាក់ក្នុង `.gitignore` (មិន Upload ចូល Git ដើម្បីសុវត្ថិភាព)។ សូមបង្កើតឯកសារ `config/local.php` ហើយបញ្ចូលកូដខាងក្រោម៖
+
+```php
+<?php
+// 1. កំណត់លេខ IP LAN របស់ម៉ាស៊ីន Server (សម្រាប់ឱ្យទូរសព្ទភ្ញៀវក្នុង Wi-Fi តែមួយ Scan QR បើកបាន)
+// បើឈ្មោះ Folder មានដកឃ្លា សូមប្រើ %20 ជំនួសដកឃ្លា
+define('PUBLIC_BASE_URL', 'http://192.168.1.100/Degital%20Menu');
+
+// 2. កំណត់ពាក្យសម្ងាត់ដំបូងសម្រាប់គណនី 'admin' (ត្រូវមានយ៉ាងតិច 12 តួអក្សរ)
+// ប្រើតែពេល Database ថ្មីមិនទាន់មានគណនីក្នុងតារាង admins ប៉ុណ្ណោះ (អាចលុបបន្ទាត់នេះចោលវិញក្រោយចូលបាន)
+define('INITIAL_ADMIN_PASSWORD', 'SauberAdmin@2026');
+```
+> វិធីមើលលេខ IPv4 របស់ម៉ាស៊ីន Windows៖ បើក Command Prompt រួចវាយ `ipconfig`។
+
+### ជំហានទី ៤៖ ចូលប្រព័ន្ធ Admin លើកដំបូង
+1. បើក Browser ទៅកាន់៖ `http://localhost/Degital%20Menu/admin/login`
+2. ចូលដោយប្រើ Username: **`admin`** និង Password ដែលបានកំណត់ក្នុង `INITIAL_ADMIN_PASSWORD`។
+3. ចូល **តុ & QR Code** (`/admin/tables-qr`) ដើម្បីឱ្យប្រព័ន្ធបង្កើត QR Key ស្វ័យប្រវត្តិ រួចចុច **សាកបើក** ឬ **Print / Save QR** ដើម្បីឱ្យភ្ញៀវ Scan កុម្ម៉ង់!
+
+---
+
+## 🔗 តំណភ្ជាប់សំខាន់ៗ (Clean URLs & Roles)
+
+| ផ្នែកការងារ | URL (Clean URL) | សិទ្ធិប្រើប្រាស់ (Role) |
+| :--- | :--- | :--- |
+| **Customer Menu** | `/menu?table=T01&key=<qr_token>` | ភ្ញៀវ (Scan QR ពីទំព័រ Admin QR) |
+| **Order History** | `/history?table=T01` | ភ្ញៀវ (ក្នុង Browser Session តុនោះ) |
+| **Order Status** | `/order?code=SB-...` | ភ្ញៀវ (តាមលេខកូដ Order) |
+| **Admin / Staff Login** | `/admin/login` | Public |
+| **Admin Dashboard** | `/admin/dashboard` | `owner` តែប៉ុណ្ណោះ |
+| **Menu / Categories / QR** | `/admin/menu`, `/admin/categories`, `/admin/tables-qr` | `owner` តែប៉ុណ្ណោះ |
+| **Sales / Settings / Backup** | `/admin/sales`, `/admin/settings`, `/admin/backup` | `owner` តែប៉ុណ្ណោះ |
+| **User Management** | `/admin/users` | `owner` តែប៉ុណ្ណោះ |
+| **Service Dashboard** | `/service/dashboard` | `owner` និង `staff` |
+| **Kitchen Display** | `/service/kitchen` | `owner` និង `staff` |
+| **Cashier POS** | `/cashier/dashboard` | `owner` និង `staff` |
+
+---
+
+## 🎨 Display Mode & Theme Settings
+
+ក្នុង **Admin → ការកំណត់ប្រព័ន្ធ (`/admin/settings`)** ម្ចាស់ហាងអាចកំណត់៖
+- **Theme Color**: ពណ៌គោលរបស់ហាង (ប្រព័ន្ធគណនា Contrast ស្វ័យប្រវត្តិឱ្យអក្សរពណ៌សអានច្បាស់ជានិច្ច)។
+- **Display Mode**:
+  - `Default`: ផ្ទៃភ្លឺសម្រាប់ Menu/Admin/Cashier និងផ្ទៃងងឹតសម្រាប់ Service/Kitchen។
+  - `Light Mode`: ផ្ទៃភ្លឺគ្រប់ទំព័រទាំងអស់។
+  - `Dark Mode`: ផ្ទៃងងឹតគ្រប់ទំព័រទាំងអស់ (មិនប៉ះពាល់ដល់ក្រដាស Print/Receipt ទេ)។
+
+---
+
+## 🗄️ ការ Upgrade Database ចាស់ (Migrations)
+
+- **សម្រាប់ការដំឡើងថ្មី (Fresh Install)**៖ Import តែឯកសារ `database/sauber_menu.sql` **មួយគត់** គឺគ្រប់គ្រាន់ហើយ (មាន Table និង Column គ្រប់ទាំងអស់)។
+- **សម្រាប់អ្នកមាន Database ចាស់ស្រាប់**៖ អាច Import ឯកសារ Migration តាមលំដាប់ខាងក្រោម៖
+  1. `database/phase1_migration.sql`
+  2. `database/phase2_migration.sql`
+  3. `database/phase3_migration.sql`
+  4. `database/phase4_migration.sql`
+  5. `database/qr_access_migration.sql`
+  6. `database/phase5_migration.sql`
+  7. `database/phase6_migration.sql`
+  8. `database/theme_migration.sql`
+  9. `database/display_mode_migration.sql`
+  10. `database/logo_migration.sql`
+  11. `database/category_icon_catalog_migration.sql`
+
+---
+
+## 🔒 សុវត្ថិភាព និងការដោះស្រាយបញ្ហា (Security & Troubleshooting)
+
+- **ភ្ញៀវ Scan QR អត់ចូល / ជាប់ "សូម Scan QR Code លើតុ"**៖ ត្រូវប្រាកដថាប្រើ QR ថ្មីដែលបង្កើតពី `/admin/tables-qr` (មាន `&key=...`) ហើយទូរសព្ទ និងម៉ាស៊ីន Server ស្ថិតក្នុង Wi-Fi តែមួយ ព្រមទាំង Windows Firewall អនុញ្ញាត Port `80`។
+- **បើក URL ជាប់ 404 Not Found**៖ ពិនិត្យមើលបន្ទាត់ `RewriteBase` ក្នុង `.htaccess` ឱ្យត្រូវនឹងឈ្មោះ Folder ក្នុង `htdocs` និងប្រាកដថា Apache `mod_rewrite` ត្រូវបានបើក។
+- **ចូល `/admin/login` លោតសារ `INITIAL_ADMIN_PASSWORD`**៖ បន្ថែម `define('INITIAL_ADMIN_PASSWORD', '...');` (12–72 តួអក្សរ) ក្នុង `config/local.php`។
+- **Backup ទិន្នន័យ**៖ ឯកសារ Backup `.sql` មានផ្ទុក QR Keys និង Password Hashes — សូមរក្សាទុកក្នុងកន្លែងសុវត្ថិភាព។ រូបភាពដែល Upload ស្ថិតក្នុង Folder `uploads/` ត្រូវចម្លងរក្សាទុកផ្សេងពី Database។
