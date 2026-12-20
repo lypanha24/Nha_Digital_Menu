@@ -8,14 +8,16 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
+requireServiceAuth(true);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'message' => 'Method not allowed'], 405);
 }
 
+verifyCsrf(true);
 $input = getJsonInput();
-$orderId = (int)($input['order_id'] ?? 0);
-$newStatus = strtoupper(trim((string)($input['status'] ?? '')));
+$orderId = filter_var($input['order_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+$newStatus = is_string($input['status'] ?? null) ? strtoupper(trim($input['status'])) : '';
 
 $allowedStatuses = ['PENDING', 'PREPARING', 'READY', 'SERVED', 'PAID', 'CANCELLED'];
 if ($orderId <= 0 || !in_array($newStatus, $allowedStatuses, true)) {
@@ -23,8 +25,18 @@ if ($orderId <= 0 || !in_array($newStatus, $allowedStatuses, true)) {
 }
 
 $pdo = getDB();
-$stmt = $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?');
-$stmt->execute([$newStatus, $orderId]);
+if ($newStatus === 'PAID') jsonResponse(['success'=>false,'message'=>'សូមប្រើ Cashier ដើម្បីទូទាត់វិក្កយបត្រ។'],409);
+$previous = ['PREPARING'=>'PENDING','READY'=>'PREPARING','SERVED'=>'READY','CANCELLED'=>'PENDING'];
+if (!isset($previous[$newStatus])) jsonResponse(['success' => false, 'message' => 'Invalid status transition'], 409);
+$stmt = $pdo->prepare("UPDATE orders SET status = ? WHERE id = ? AND status = ?");
+$stmt->execute([$newStatus, $orderId, $previous[$newStatus]]);
+if ($stmt->rowCount() === 0) {
+    $check = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+    $check->execute([$orderId]);
+    $current = $check->fetchColumn();
+    if (!$current) jsonResponse(['success' => false, 'message' => 'Order not found'], 404);
+    if ($current !== $newStatus) jsonResponse(['success' => false, 'message' => 'Invalid status transition'], 409);
+}
 
 jsonResponse([
     'success' => true,

@@ -1,196 +1,320 @@
 <?php
 declare(strict_types=1);
+require __DIR__ . '/_manage.php';
+require_once __DIR__ . '/../config/menu_options.php';
 
-require_once __DIR__ . '/../config/db.php';
-require_once __DIR__ . '/../config/helpers.php';
-requireAdminAuth();
+manage('menu_items', function (string $action, int $id, array $row) {
 
-$pdo = getDB();
-$flash = '';
-
-// Handle Actions
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-
-    if ($action === 'add_item') {
-        $categoryId = (int)($_POST['category_id'] ?? 0);
-        $nameKm = trim((string)($_POST['name_km'] ?? ''));
-        $nameEn = trim((string)($_POST['name_en'] ?? ''));
-        $descKm = trim((string)($_POST['description_km'] ?? ''));
-        $descEn = trim((string)($_POST['description_en'] ?? ''));
-        $price = (float)($_POST['price'] ?? 0);
-        $imageUrl = trim((string)($_POST['image_url'] ?? ''));
-        $isPopular = isset($_POST['is_popular']) ? 1 : 0;
-
-        // Upload រូបភាពបើមានជ្រើសរើស File
-        if (!empty($_FILES['image_file']['name']) && $_FILES['image_file']['error'] === UPLOAD_ERR_OK) {
-            $ext = strtolower(pathinfo($_FILES['image_file']['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-                $uploadDir = __DIR__ . '/../uploads/menu/';
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
-                }
-                $filename = 'item_' . time() . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
-                if (move_uploaded_file($_FILES['image_file']['tmp_name'], $uploadDir . $filename)) {
-                    $imageUrl = 'uploads/menu/' . $filename;
-                }
-            }
-        }
-
-        if ($categoryId > 0 && $nameKm !== '' && $price >= 0) {
-            $stmt = $pdo->prepare(
-                'INSERT INTO menu_items (category_id, name_km, name_en, description_km, description_en, price, image_url, is_available, is_popular)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)'
-            );
-            $stmt->execute([$categoryId, $nameKm, $nameEn ?: $nameKm, $descKm, $descEn, $price, $imageUrl, $isPopular]);
-            $flash = '✅ បានបន្ថែមមុខទំនិញថ្មីរួចរាល់!';
-        }
-    } elseif ($action === 'toggle_avail') {
-        $id = (int)($_POST['id'] ?? 0);
-        $pdo->prepare('UPDATE menu_items SET is_available = IF(is_available = 1, 0, 1) WHERE id = ?')->execute([$id]);
-        $flash = '✅ បានប្តូរស្ថានភាពស្តុករួចរាល់!';
-    } elseif ($action === 'delete_item') {
-        $id = (int)($_POST['id'] ?? 0);
-        $pdo->prepare('DELETE FROM menu_items WHERE id = ?')->execute([$id]);
-        $flash = '🗑️ បានលុបមុខទំនិញរួចរាល់!';
+    if ($id && $action === 'toggle_avail') {
+        queryAdmin('UPDATE menu_items SET is_available=? WHERE id=?', [numberField('available', 0, 1), $id]);
+        return;
     }
-}
+    if ($id && $action === 'delete_item') {
+        queryAdmin('DELETE FROM menu_items WHERE id=?', [$id]);
+        return;
+    }
+    if ($action !== 'add_item') throw new DomainException(staffT('សកម្មភាពមិនត្រឹមត្រូវ។'));
+    $category = numberField('category_id', 1, 4294967295);
+    if (!queryAdmin('SELECT id FROM categories WHERE id=?', [$category])->fetch()) throw new DomainException(staffT('សូមជ្រើសប្រភេទ។'));
+    $name = field('name_km', 150, true);
+    $price = field('price', 11, true);
+    if (!preg_match('/^\d{1,8}(\.\d{1,2})?$/D', $price)) throw new DomainException(staffT('តម្លៃមិនត្រឹមត្រូវ។'));
+    $url = field('image_url', 500);
+    if ($url && (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http','https'], true))) {
+        throw new DomainException(staffT('តំណរូបភាពមិនត្រឹមត្រូវ។'));
+    }
+    if ($url === '' && str_starts_with($row['image_url'] ?? '', 'uploads/menu/') && empty($_POST['remove_image'])) {
+        $url = $row['image_url'];
+    }
+    $file = $_FILES['image_file'] ?? null;
+    $upload = $file && $file['error'] !== UPLOAD_ERR_NO_FILE;
+    if ($upload) {
+        $types = ['image/jpeg'=>'jpg', 'image/png'=>'png', 'image/webp'=>'webp'];
+        $info = $file['error'] === UPLOAD_ERR_OK ? @getimagesize($file['tmp_name']) : false;
+        if (!$info || !isset($types[$info['mime']]) || $file['size'] > 5242880) {
+            throw new DomainException(staffT('សូមប្រើ JPG, PNG ឬ WebP ទំហំរហូតដល់ 5 MB។'));
+        }
+        $url = 'uploads/menu/item_' . bin2hex(random_bytes(12)) . '.' . $types[$info['mime']];
+    }
+    $customization = customizationFromForm($_POST, (int)round((float)$price * 100));
+    $data = [$category, $name, field('name_en', 150) ?: $name, field('description_km', 255),
+        field('description_en', 255), $price, $url, (int)isset($_POST['is_popular']), $customization];
+    if ($id) {
+        queryAdmin('UPDATE menu_items SET category_id=?, name_km=?, name_en=?, description_km=?, description_en=?, price=?, image_url=?, is_popular=?, customization_json=? WHERE id=?', [...$data, $id]);
+    } else {
+        queryAdmin('INSERT INTO menu_items (category_id,name_km,name_en,description_km,description_en,price,image_url,is_popular,customization_json) VALUES (?,?,?,?,?,?,?,?,?)', $data);
+    }
+    if ($upload && !move_uploaded_file($file['tmp_name'], dirname(__DIR__) . '/' . $url)) {
+        throw new DomainException(staffT('មិនអាចរក្សាទុករូបភាពបានទេ។'));
+    }
+});
 
 $categories = $pdo->query('SELECT id, name_km, name_en FROM categories ORDER BY sort_order ASC, id ASC')->fetchAll();
 $items = $pdo->query(
-    'SELECT m.*, c.name_km AS category_name
+    'SELECT m.*, c.name_km AS category_name, c.name_en AS category_name_en
      FROM menu_items m
      LEFT JOIN categories c ON c.id = m.category_id
      ORDER BY m.id DESC'
 )->fetchAll();
+
+$optionConfig = customizationConfig($record['customization_json'] ?? null);
+$editingOptions = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_item';
+$drinkEnabled = $editingOptions ? isset($_POST['drink_options']) : !empty($optionConfig);
+$smallDelta = $editingOptions ? ($_POST['small_delta'] ?? '0') : (string)(($optionConfig['small_delta_cents'] ?? 0) / 100);
+$largeDelta = $editingOptions ? ($_POST['large_delta'] ?? '0') : (string)(($optionConfig['large_delta_cents'] ?? 0) / 100);
+
+$imageUrlValue = (string)($record['image_url'] ?? '');
+$savedLocalImage = '';
+if ($editing) {
+    foreach ($items as $item) {
+        if ((int)$item['id'] === (int)($record['id'] ?? 0)
+            && str_starts_with((string)$item['image_url'], 'uploads/menu/')) {
+            $savedLocalImage = '../' . $item['image_url'];
+            break;
+        }
+    }
+}
+if (str_starts_with($imageUrlValue, 'uploads/menu/')) {
+    $imageUrlValue = '';
+}
+$removeExisting = !empty($record['remove_image']);
+$previewSource = '';
+if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
+    && in_array(parse_url($imageUrlValue, PHP_URL_SCHEME), ['http','https'], true)) {
+    $previewSource = $imageUrlValue;
+} elseif ($imageUrlValue === '' && !$removeExisting) {
+    $previewSource = $savedLocalImage;
+}
 ?>
 <!DOCTYPE html>
 <html lang="km">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>គ្រប់គ្រង Menu — <?= e(APP_NAME) ?></title>
-  <link rel="stylesheet" href="../assets/css/style.css">
+  <title><?= e(staffT("គ្រប់គ្រង Menu —")) ?> <?= e(shopName()) ?></title>
+  <?php include __DIR__ . '/_styles.php'; ?>
 </head>
-<body>
-  <div class="admin-layout">
+<body class="admin-app">
+  <?php include __DIR__ . "/_toolbar.php"; ?>
+<div class="admin-layout">
     <?php include __DIR__ . '/_sidebar.php'; ?>
 
     <main class="admin-content">
-      <h1 style="font-size:22px; font-weight:800; margin-bottom:16px;">☕ គ្រប់គ្រងមុខទំនិញ (Menu Items)</h1>
+
+      <h1 style="font-size:22px; font-weight:800; margin-bottom:16px;" data-ui-icon="coffee"><?= e(staffT("គ្រប់គ្រងមុខទំនិញ (Menu Items)")) ?></h1>
 
       <?php if ($flash !== ''): ?>
-        <div style="background:var(--success-soft); color:var(--success); padding:11px 14px; border-radius:12px; margin-bottom:16px; font-weight:600;">
+        <div class="alert no-print <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status">
           <?= e($flash) ?>
         </div>
       <?php endif; ?>
 
       <!-- Add Menu Item Form -->
-      <div class="panel-card">
-        <h3 style="font-size:16px; font-weight:700; margin-bottom:12px;">➕ បន្ថែមមុខទំនិញថ្មី</h3>
-        <form method="POST" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+      <div class="admin-toolbar no-print">
+          <a class="btn btn-primary modal-add" href="menu?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បន្ថែមមុខទំនិញ")) ?></a>
+        </div>
+        <dialog class="admin-modal wide" id="admin-editor" aria-labelledby="editor-title"
+          data-auto-open="<?= ($_SERVER['REQUEST_METHOD'] === 'GET' && ($editing || isset($_GET['new']))) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_item') ? '1' : '0' ?>"
+          data-reset-url="menu" data-editing="<?= $editing || $_SERVER['REQUEST_METHOD'] === 'POST' ? '1' : '0' ?>">
+          <header class="admin-modal-header">
+            <h2 id="editor-title" tabindex="-1" autofocus><?= $editing ? staffT('កែប្រែមុខទំនិញ') : staffT('បន្ថែមមុខទំនិញ') ?></h2>
+            <button type="button" class="btn-close modal-close" data-modal-close aria-label="<?= e(staffT("បិទ")) ?>" data-ui-icon="x"></button>
+          </header>
+          <div class="admin-modal-body">
+            <?php if ($flash && $_SERVER['REQUEST_METHOD'] === 'POST'): ?>
+              <p class="modal-error" data-modal-inline-error role="alert"><?= e($flash) ?></p>
+            <?php endif; ?>
+
+            <form class="admin-modal-form" method="POST" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
           <input type="hidden" name="action" value="add_item">
+          <input type="hidden" name="id" value="<?= valueOf('id','0') ?>">
 
           <div>
-            <label style="font-size:12.5px; font-weight:600;">ប្រភេទ (Category)</label>
-            <select name="category_id" class="note-input" required>
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("ប្រភេទ (Category)")) ?></label>
+            <select name="category_id" class="note-input form-select" required>
               <?php foreach ($categories as $cat): ?>
-                <option value="<?= (int)$cat['id'] ?>"><?= e($cat['name_km']) ?> (<?= e($cat['name_en']) ?>)</option>
+                <option <?= (int)($record['category_id'] ?? 0) === (int)$cat['id'] ? 'selected' : '' ?> value="<?= (int)$cat['id'] ?>"><?= e($cat['name_km']) ?> (<?= e($cat['name_en']) ?>)</option>
               <?php endforeach; ?>
             </select>
           </div>
 
           <div>
-            <label style="font-size:12.5px; font-weight:600;">ឈ្មោះភាសាខ្មែរ *</label>
-            <input type="text" name="name_km" class="note-input" required placeholder="ឧ. កាហ្វេទឹកដោះគោ">
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("ឈ្មោះភាសាខ្មែរ *")) ?></label>
+            <input type="text" name="name_km" value="<?= valueOf('name_km', '') ?>" class="note-input" required placeholder="<?= e(staffT("ឧ. កាហ្វេទឹកដោះគោ")) ?>">
           </div>
 
           <div>
-            <label style="font-size:12.5px; font-weight:600;">ឈ្មោះភាសាអង់គ្លេស</label>
-            <input type="text" name="name_en" class="note-input" placeholder="e.g. Iced Latte">
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("ឈ្មោះភាសាអង់គ្លេស")) ?></label>
+            <input type="text" name="name_en" value="<?= valueOf('name_en', '') ?>" class="note-input" placeholder="e.g. Iced Latte">
           </div>
 
           <div>
-            <label style="font-size:12.5px; font-weight:600;">តម្លៃ (<?= e(APP_CURRENCY) ?>) *</label>
-            <input type="number" step="0.01" min="0" name="price" class="note-input" required placeholder="2.50">
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("តម្លៃ (")) ?><?= e(APP_CURRENCY) ?>) *</label>
+            <input type="number" step="0.01" min="0" name="price" value="<?= valueOf('price', '') ?>" class="note-input" required placeholder="2.50">
           </div>
 
           <div>
-            <label style="font-size:12.5px; font-weight:600;">ការពិពណ៌នា (ខ្មែរ)</label>
-            <input type="text" name="description_km" class="note-input" placeholder="ពណ៌នាខ្លីៗ...">
+            <label for="description-km"><?= e(staffT("ការពិពណ៌នា (ខ្មែរ)")) ?></label>
+            <textarea id="description-km" name="description_km" class="form-control" rows="2" maxlength="255" placeholder="<?= e(staffT("ពណ៌នាខ្លីៗ...")) ?>"><?= valueOf('description_km') ?></textarea>
           </div>
-
           <div>
-            <label style="font-size:12.5px; font-weight:600;">Link រូបភាព (URL)</label>
-            <input type="url" name="image_url" class="note-input" placeholder="https://...">
+            <label for="description-en"><?= e(staffT("ការពិពណ៌នា (អង់គ្លេស)")) ?></label>
+            <textarea id="description-en" name="description_en" class="form-control" rows="2" maxlength="255" placeholder="Short description"><?= valueOf('description_en') ?></textarea>
           </div>
-
-          <div>
-            <label style="font-size:12.5px; font-weight:600;">ឬ Upload រូបភាពពីម៉ាស៊ីន</label>
-            <input type="file" name="image_file" accept="image/*" class="note-input">
+          <div class="modal-media">
+            <figure class="media-figure">
+              <div class="media-preview" data-image-preview data-saved-local="<?= e($savedLocalImage) ?>">
+                <?php if ($previewSource !== ''): ?>
+                  <img src="<?= e($previewSource) ?>" alt="<?= e(staffT("រូបភាពមុខទំនិញ")) ?>">
+                <?php else: ?>
+                  <span class="media-placeholder"><?= e(staffT("រូបភាពមុខទំនិញ")) ?></span>
+                <?php endif; ?>
+              </div>
+              <figcaption><?= e(staffT("រូបភាពមើលជាមុន")) ?></figcaption>
+            </figure>
+            <div class="media-fields">
+              <div class="media-upload" data-image-dropzone>
+                <input id="image-file" type="file" name="image_file" accept="image/jpeg,image/png,image/webp" class="visually-hidden media-file-input" aria-describedby="image-upload-hint image-upload-status">
+                <label for="image-file" class="media-upload-target">
+                  <span class="media-upload-icon" aria-hidden="true" data-ui-icon="upload"></span>
+                  <span class="media-upload-text">
+                    <strong data-upload-title><?= e(staffT("ជ្រើសរូបភាព")) ?></strong>
+                    <span id="image-upload-hint"><?= e(staffT("អូសរូបភាពចូលទីនេះ ឬចុចជ្រើស")) ?></span>
+                  </span>
+                  <span class="media-upload-action" aria-hidden="true" data-upload-action><?= e(staffL("ជ្រើសឯកសារ", "Browse")) ?></span>
+                </label>
+                <div class="media-upload-meta">
+                  <span id="image-upload-status" class="media-upload-status" role="status"><?= e(staffT("JPG, PNG, WebP · អតិបរមា 5 MB")) ?></span>
+                  <button type="button" class="btn media-clear" data-clear-file hidden data-ui-icon="x"><?= e(staffT("ដករូបថ្មី")) ?></button>
+                </div>
+                <p class="media-upload-error" data-upload-error role="alert" hidden></p>
+              </div>
+              <div class="media-url-field">
+                <label for="image-url"><?= e(staffT("ឬបញ្ចូលតំណរូបភាព (URL)")) ?></label>
+                <input id="image-url" type="url" class="form-control" name="image_url" maxlength="500" value="<?= e($imageUrlValue) ?>" placeholder="https://...">
+              </div>
+              <?php if ($savedLocalImage !== ''): ?>
+                <label class="form-check">
+                  <input class="form-check-input" type="checkbox" name="remove_image" value="1" <?= $removeExisting ? 'checked' : '' ?>>
+                  <?= e(staffT("ដករូបភាពចាស់")) ?>
+                </label>
+              <?php endif; ?>
+            </div>
           </div>
-
           <div style="display:flex; align-items:flex-end; gap:10px;">
             <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; padding-bottom:10px;">
-              <input type="checkbox" name="is_popular" value="1"> ⭐ ពេញនិយម
+              <input class="form-check-input" type="checkbox" <?= !empty($record['is_popular']) ? 'checked' : '' ?> name="is_popular" value="1"> <?= e(staffT("⭐ ពេញនិយម")) ?>
             </label>
           </div>
 
-          <div style="grid-column:1/-1;">
-            <button type="submit" class="btn-primary" style="width:auto; padding:11px 22px;">រក្សាទុកមុខទំនិញ</button>
-          </div>
+          <fieldset class="drink-options-admin">
+            <legend><?= e(staffT("ជម្រើសភេសជ្ជៈ (Drink customization)")) ?></legend>
+            <label class="form-check">
+              <input class="form-check-input" type="checkbox" name="drink_options" value="1" <?= $drinkEnabled ? 'checked' : '' ?> data-drink-toggle>
+              <?= e(staffT("បើកជម្រើសទំហំ ស្ករ ទឹកកក និង Topping")) ?>
+            </label>
+            <div class="drink-option-fields" <?= $drinkEnabled ? '' : 'hidden' ?> data-drink-fields>
+              <p class="modal-hint"><?= e(staffT("តម្លៃ M ប្រើតម្លៃដើម។ កំណត់ថ្លៃបន្ថែម ឬបន្ថយសម្រាប់ S/L និង Topping តាមតម្លៃហាង។")) ?></p>
+              <div class="drink-price-grid">
+                <label><?= e(staffT("ទំហំ S (កែតម្លៃ $)")) ?>
+                  <input class="form-control" type="number" step="0.01" name="small_delta" value="<?= e(is_string($smallDelta) ? $smallDelta : '0') ?>">
+                </label>
+                <label><?= e(staffT("ទំហំ L (កែតម្លៃ $)")) ?>
+                  <input class="form-control" type="number" step="0.01" name="large_delta" value="<?= e(is_string($largeDelta) ? $largeDelta : '0') ?>">
+                </label>
+              </div>
+              <div class="drink-toppings">
+                <?php foreach (toppingCatalog() as $key => $label):
+                    $toppingActive = $editingOptions ? isset($_POST['topping_enabled'][$key]) : isset($optionConfig['toppings'][$key]);
+                    $toppingPrice = $editingOptions ? ($_POST['topping_price'][$key] ?? '0') : (string)(($optionConfig['toppings'][$key] ?? 0) / 100);
+                ?>
+                  <label class="drink-topping-row">
+                    <span><input type="checkbox" class="form-check-input" name="topping_enabled[<?= e($key) ?>]" value="1" <?= $toppingActive ? 'checked' : '' ?>> <?= e($label['km']) ?> (<?= e($label['en']) ?>)</span>
+                    <input class="form-control" aria-label="<?= e($label['en']) ?> price" type="number" min="0" step="0.01" name="topping_price[<?= e($key) ?>]" value="<?= e(is_string($toppingPrice) ? $toppingPrice : '0') ?>">
+                  </label>
+                <?php endforeach; ?>
+              </div>
+            </div>
+          </fieldset>
+          <div class="admin-modal-footer"><button type="button" class="btn btn-outline-secondary modal-secondary" data-modal-close data-ui-icon="x"><?= e(staffT("បោះបង់")) ?></button><button type="submit" class="btn btn-primary" style="width:auto; padding:11px 22px;" data-ui-icon="save"><?= e(staffT("រក្សាទុកមុខទំនិញ")) ?></button></div>
         </form>
-      </div>
+          </div>
+        </dialog>
 
       <!-- Menu List -->
-      <div class="panel-card">
-        <h3 style="font-size:16px; font-weight:700; margin-bottom:12px;">បញ្ជីមុខទំនិញទាំងអស់ (<?= count($items) ?>)</h3>
+      <div class="panel-card detail-list-panel">
+        <h3 style="font-size:16px; font-weight:700; margin-bottom:12px;"><?= e(staffT("បញ្ជីមុខទំនិញទាំងអស់ (")) ?><?= count($items) ?>)</h3>
         <div style="overflow-x:auto;">
-          <table class="data-table">
+          <table class="table align-middle data-table detail-table menu-detail-table">
             <thead>
               <tr>
-                <th>រូបភាព</th>
-                <th>ឈ្មោះ</th>
-                <th>ប្រភេទ</th>
-                <th>តម្លៃ</th>
-                <th>ស្ថានភាព</th>
-                <th>សកម្មភាព</th>
+                <th><?= e(staffT("រូបភាព")) ?></th>
+                <th><?= e(staffT("ឈ្មោះ")) ?></th>
+                <th><?= e(staffT("ប្រភេទ")) ?></th>
+                <th><?= e(staffT("តម្លៃ")) ?></th>
+                <th><?= e(staffT("ស្ថានភាព")) ?></th>
+                <th><?= e(staffT("សកម្មភាព")) ?></th>
+                <th class="row-chevron" aria-label="<?= e(staffT("ព័ត៌មានលម្អិត")) ?>"></th>
               </tr>
             </thead>
             <tbody>
-              <?php foreach ($items as $it): ?>
-                <tr>
-                  <td>
-                    <?php
-                      $imgSrc = $it['image_url'] ?: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=120&q=60';
-                      if (strpos($imgSrc, 'http') !== 0) {
-                          $imgSrc = '../' . ltrim($imgSrc, '/');
-                      }
-                    ?>
+              <?php foreach ($items as $it):
+                  $imgSrc = $it['image_url'] ?: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=120&q=60';
+                  if (strpos($imgSrc, 'http') !== 0) {
+                      $imgSrc = '../' . ltrim($imgSrc, '/');
+                  }
+                  $detail = [
+                      'heading' => staffT('ព័ត៌មានមុខទំនិញ'),
+                      'title' => staffName($it['name_km'], $it['name_en']),
+                      'subtitle' => $it['name_en'],
+                      'image' => $imgSrc,
+                      'badge' => $it['is_available'] ? staffT('មានលក់') : staffT('អស់ស្តុក'),
+                      'tone' => $it['is_available'] ? 'success' : 'danger',
+                      'fields' => [
+                          [staffT('ប្រភេទ'), staffName($it['category_name'], $it['category_name_en'])],
+                          [staffT('តម្លៃ'), formatPrice($it['price'])],
+                          [staffT('ពេញនិយម'), $it['is_popular'] ? staffT('បាទ/ចាស') : staffT('ទេ')],
+                          [staffT('ជម្រើសភេសជ្ជៈ'), customizationConfig($it['customization_json']) ? staffT('បានបើក') : staffT('បានបិទ')],
+                          [staffT('បានបង្កើត'), $it['created_at']],
+                      ],
+                      'notes' => [
+                          [staffT('ការពិពណ៌នា (ខ្មែរ)'), $it['description_km']],
+                          [staffT('ការពិពណ៌នា (អង់គ្លេស)'), $it['description_en']],
+                      ],
+                  ];
+              ?>
+                <tr class="detail-row" data-row-detail="<?= e(json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>">
+                  <td class="row-image">
                     <img src="<?= e($imgSrc) ?>" alt="" style="width:48px; height:48px; object-fit:cover; border-radius:10px;">
                   </td>
-                  <td>
-                    <strong><?= e($it['name_km']) ?></strong>
+                  <td class="row-primary">
+                    <strong><?= e(staffName($it['name_km'], $it['name_en'])) ?></strong>
                     <div style="font-size:12px; color:var(--muted);"><?= e($it['name_en']) ?></div>
                   </td>
-                  <td><?= e($it['category_name']) ?></td>
-                  <td style="font-weight:700;"><?= formatPrice($it['price']) ?></td>
-                  <td>
-                    <form method="POST" style="display:inline;">
+                  <td class="row-secondary"><?= e(staffName($it['category_name'], $it['category_name_en'])) ?></td>
+                  <td class="row-price" style="font-weight:700;"><?= formatPrice($it['price']) ?></td>
+                  <td class="row-state">
+                    <form method="POST" style="display:inline;" data-confirm="<?= e(staffT("ប្ដូរស្ថានភាពមុខទំនិញនេះ?")) ?>">
+          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                       <input type="hidden" name="action" value="toggle_avail">
+                      <input type="hidden" name="available" value="<?= 1 - (int)$it['is_available'] ?>">
                       <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
-                      <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; background:<?= $it['is_available'] ? 'var(--success-soft)' : 'var(--danger-soft)' ?>; color:<?= $it['is_available'] ? 'var(--success)' : 'var(--danger)' ?>; border:none;">
-                        <?= $it['is_available'] ? '✓ មានលក់' : '✕ អស់ស្តុក' ?>
+                      <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; background:<?= $it['is_available'] ? 'var(--success-soft)' : 'var(--danger-soft)' ?>; color:<?= $it['is_available'] ? 'var(--success)' : 'var(--danger)' ?>; border:none;" data-ui-icon="<?= $it['is_available'] ? 'check' : 'x' ?>">
+                        <?= $it['is_available'] ? staffT('មានលក់') : staffT('អស់ស្តុក') ?>
                       </button>
                     </form>
                   </td>
-                  <td>
-                    <form method="POST" style="display:inline;" onsubmit="return confirm('លុបមុខទំនិញនេះ?');">
+                  <td class="row-actions">
+                    <a class="edit-link" href="?edit=<?= (int)$it['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
+                    <form method="POST" style="display:inline;" data-confirm="<?= e(staffT("លុបមុខទំនិញនេះ?")) ?>">
+          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                       <input type="hidden" name="action" value="delete_item">
                       <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
-                      <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; color:var(--danger);">លុប</button>
+                      <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; color:var(--danger);" data-ui-icon="trash-2"><?= e(staffT("លុប")) ?></button>
                     </form>
                   </td>
+                  <td class="row-chevron"><button type="button" class="detail-trigger" data-row-open aria-label="<?= e(staffT("មើលព័ត៌មានលម្អិត")) ?>" data-ui-icon="chevron-right"></button></td>
                 </tr>
               <?php endforeach; ?>
             </tbody>

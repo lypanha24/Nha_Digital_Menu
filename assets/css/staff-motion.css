@@ -1,0 +1,124 @@
+/* Shared motion for staff workspaces. Keep interactions immediately available and
+   restrict live updates to new or changed records. */
+@media screen {
+  :is(.admin-app,.service-app,.cashier-app) {
+    --staff-motion-ease:cubic-bezier(.2,.75,.25,1);
+    --staff-motion-short:180ms;
+  }
+  @keyframes staff-rise {
+    from {opacity:.35;transform:translateY(9px)}
+    to {opacity:1;transform:translateY(0)}
+  }
+  @keyframes staff-row-enter {
+    from {opacity:.45}
+    to {opacity:1}
+  }
+  @keyframes staff-modal-enter {
+    from {opacity:.45;transform:translateY(18px) scale(.985)}
+    to {opacity:1;transform:translateY(0) scale(1)}
+  }
+  @keyframes staff-backdrop-enter {
+    from {opacity:0}
+    to {opacity:1}
+  }
+  @keyframes staff-toast-enter {
+    from {opacity:0;transform:translate(-50%,-9px)}
+    to {opacity:1;transform:translate(-50%,0)}
+  }
+  @keyframes staff-alert-enter {
+    from {opacity:.4;transform:translateY(10px) scale(.985)}
+    to {opacity:1;transform:translateY(0) scale(1)}
+  }
+  @keyframes staff-live-dot {
+    0%,100% {opacity:1;transform:scale(1)}
+    50% {opacity:.5;transform:scale(.8)}
+  }
+
+  /* Entrance motion: header, title and panels share one easing curve. */
+  .staff-workspace-header .staff-workspace-brand {
+    animation:staff-rise .27s var(--staff-motion-ease) backwards;
+  }
+  :is(.admin-content > h1,.admin-content > .admin-toolbar,.service-heading,.cashier-heading) {
+    animation:staff-rise .33s var(--staff-motion-ease) backwards;
+  }
+  :is(.admin-content .stat-card,.admin-content > .panel-card,.admin-content .sales-period,
+      .admin-content .qr-card,.service-metric,.kitchen-column,.cashier-panel) {
+    animation:staff-rise .36s var(--staff-motion-ease) backwards;
+    animation-delay:var(--staff-delay,45ms);
+  }
+  :is(.stat-grid,.service-metrics,.kitchen-board,.cashier-layout,.qr-grid) > :nth-child(2) {--staff-delay:85ms}
+  :is(.stat-grid,.service-metrics,.kitchen-board,.cashier-layout,.qr-grid) > :nth-child(3) {--staff-delay:125ms}
+  :is(.stat-grid,.service-metrics,.kitchen-board,.cashier-layout,.qr-grid) > :nth-child(4) {--staff-delay:165ms}
+  .admin-content .data-table tbody tr:nth-child(-n+8),
+  .cashier-table tbody tr:nth-child(-n+8) {
+    animation:staff-row-enter .28s ease-out backwards;
+    animation-delay:var(--staff-delay,60ms);
+  }
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(2) {--staff-delay:85ms}
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(3) {--staff-delay:110ms}
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(4) {--staff-delay:135ms}
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(5) {--staff-delay:160ms}
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(6) {--staff-delay:185ms}
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(7) {--staff-delay:210ms}
+  :is(.admin-content .data-table,.cashier-table) tbody tr:nth-child(8) {--staff-delay:235ms}
+  :is(.cashier-table-card,.cashier-order):nth-child(-n+8) {
+    animation:staff-rise .3s var(--staff-motion-ease) backwards;
+  }
+  /* A record receives this class only on its first appearance or relevant live change. */
+  .service-app .staff-live-enter,.staff-alert-item.staff-live-enter {
+    animation:staff-rise .34s var(--staff-motion-ease,cubic-bezier(.2,.75,.25,1)) backwards;
+    animation-delay:var(--staff-live-delay,0ms);
+  }
+  .service-app .connection-pill[data-state=connecting] i {
+    animation:staff-live-dot 1.15s ease-in-out infinite;
+  }
+
+  .admin-app .admin-modal[open] {
+    animation:staff-modal-enter .24s var(--staff-motion-ease) backwards;
+  }
+  .admin-app .admin-modal[open]::backdrop {animation:staff-backdrop-enter .19s ease-out backwards}
+  .staff-alert-panel:not([hidden]) {animation:staff-alert-enter .22s ease-out backwards}
+  .service-toast:not([hidden]) {animation:staff-toast-enter .22s ease-out backwards}
+  .icon-picker-panel:not([hidden]) {animation:staff-rise .2s ease-out backwards}
+
+  /* Button feedback, card hover and smooth sidebar motion. */
+  :is(.admin-app,.service-app,.cashier-app) :is(button,a) {
+    transition:background-color var(--staff-motion-short),border-color var(--staff-motion-short),
+      color var(--staff-motion-short),box-shadow var(--staff-motion-short),transform var(--staff-motion-short);
+  }
+  :is(.admin-app,.service-app,.cashier-app) :is(.btn,.btn-icon,.detail-trigger,.staff-mode-toggle,
+      .staff-workspace-link,.service-control,.service-filter,.service-action,.table-action,
+      .cashier-primary,.cashier-secondary,.icon-picker-option):not(:disabled):active {
+    transform:scale(.97);
+  }
+  .staff-alert-trigger:not(:disabled):active,.staff-alert-sound:not(:disabled):active {transform:scale(.97)}
+  @media(hover:hover) and (pointer:fine) {
+    :is(.admin-content .stat-card,.admin-content .qr-card,.service-metric,.table-card,.order-ticket,.cashier-table-card) {
+      transition:border-color var(--staff-motion-short),box-shadow var(--staff-motion-short);
+    }
+    :is(.admin-content .qr-card,.table-card,.cashier-table-card):hover {
+      border-color:var(--mode-accent);
+      box-shadow:0 5px 16px rgb(15 23 42 / 10%);
+    }
+    .admin-content .data-table tbody .detail-row > td {transition:background-color var(--staff-motion-short)}
+    .admin-content .data-table tbody .detail-row:hover > td {background:var(--mode-raised)}
+  }
+  @media(min-width:821px) {
+    .admin-app .admin-layout {transition:grid-template-columns .23s var(--staff-motion-ease)}
+  }
+  .service-app .staff-action-pending::after {
+    content:"";width:12px;height:12px;flex:0 0 12px;border:2px solid currentColor;border-right-color:transparent;
+    border-radius:50%;animation:staff-spin .65s linear infinite;
+  }
+  @keyframes staff-spin {to{transform:rotate(360deg)}}
+
+  @media(prefers-reduced-motion:reduce) {
+    :is(.admin-app,.service-app,.cashier-app) *,
+    :is(.admin-app,.service-app,.cashier-app) *::before,
+    :is(.admin-app,.service-app,.cashier-app) *::after,
+    .admin-app .admin-modal::backdrop,.staff-alert-panel {
+      animation:none!important;transition:none!important;scroll-behavior:auto!important;
+    }
+    .service-app .staff-action-pending::after {animation:none!important}
+  }
+}

@@ -13,10 +13,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'message' => 'Method not allowed'], 405);
 }
 
+verifyCsrf(true);
 $input = getJsonInput();
-$tableCode = trim((string)($input['table_code'] ?? ''));
-$alertType = strtoupper(trim((string)($input['alert_type'] ?? 'CALL_STAFF')));
-$message = trim((string)($input['message'] ?? ''));
+if (!is_string($input['table_code'] ?? '') || !is_string($input['alert_type'] ?? '') || !is_string($input['message'] ?? '')) {
+    jsonResponse(['success'=>false,'message'=>'Invalid alert data'], 400);
+}
+$tableCode = trim($input['table_code'] ?? '');
+$alertType = strtoupper(trim($input['alert_type'] ?? 'CALL_STAFF'));
+$message = trim($input['message'] ?? '');
 
 $allowedTypes = ['CALL_STAFF', 'REQUEST_BILL', 'WATER', 'OTHER'];
 if (!in_array($alertType, $allowedTypes, true)) {
@@ -28,6 +32,11 @@ if ($tableCode === '') {
 }
 
 $pdo = getDB();
+$pdo->beginTransaction();
+$table = authorizedCustomerTable($pdo, $tableCode, true);
+if (!$table) { $pdo->rollBack(); denyCustomerTable(); }
+$tableCode = $table['table_code'];
+markTableOccupied($pdo, $tableCode);
 
 // ការពារកុំឱ្យចុចផ្ទួនៗក្នុងរយៈពេល 20 វិនាទី
 $recentStmt = $pdo->prepare(
@@ -38,6 +47,7 @@ $recentStmt = $pdo->prepare(
 );
 $recentStmt->execute([$tableCode, $alertType]);
 if ($recentStmt->fetch()) {
+    $pdo->commit();
     jsonResponse([
         'success' => true,
         'message' => 'សំណើរបស់អ្នកត្រូវបានផ្ញើរួចហើយ បុគ្គលិកកំពុងមកជួយឆាប់ៗនេះ!',
@@ -58,8 +68,10 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute([mb_substr($tableCode, 0, 30), $alertType, $finalMessage]);
 
+$alertId = (int)$pdo->lastInsertId();
+$pdo->commit();
 jsonResponse([
     'success'  => true,
-    'alert_id' => (int)$pdo->lastInsertId(),
+    'alert_id' => $alertId,
     'message'  => 'បានជូនដំណឹងទៅបុគ្គលិករួចរាល់! សូមរង់ចាំបន្តិច។',
 ], 201);

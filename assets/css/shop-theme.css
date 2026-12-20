@@ -1,0 +1,26 @@
+
+/* Configured store accent; retain semantic success/error/stage colors. */
+:root {--shop-soft:color-mix(in srgb,var(--shop-theme) 13%,white);--shop-line:color-mix(in srgb,var(--shop-theme) 28%,white);--shop-light:color-mix(in srgb,var(--shop-theme) 55%,white);}
+.admin-app {--admin-primary:var(--shop-primary);--admin-primary-dark:var(--shop-dark);--admin-border:var(--shop-line);--admin-surface:color-mix(in srgb,var(--shop-theme) 4%,white);--bs-primary:var(--shop-primary);}
+.admin-app .admin-sidebar{background:color-mix(in srgb,var(--shop-dark) 42%,#121826)}
+.admin-app .admin-nav-link:hover,.admin-app .admin-nav-link.active{background:var(--shop-primary);color:white}
+.admin-app .edit-link,.admin-app .media-upload-icon,.admin-app .media-upload-button{background:var(--shop-soft);color:var(--shop-primary)}
+.admin-app.admin-auth-background{background:radial-gradient(ellipse at top,var(--shop-soft),#f5f7fa 63%)}
+.admin-app .btn-outline-primary{--bs-btn-color:var(--shop-primary);--bs-btn-border-color:var(--shop-primary);--bs-btn-hover-bg:var(--shop-primary);--bs-btn-hover-border-color:var(--shop-primary);--bs-btn-active-bg:var(--shop-dark);--bs-btn-active-border-color:var(--shop-dark)}
+.admin-app .form-control:focus,.admin-app .form-select:focus{border-color:var(--shop-primary);box-shadow:0 0 0 3px var(--shop-soft)}
+.customer-app{--customer-primary:var(--shop-primary);--customer-accent:var(--shop-primary);--customer-bg:color-mix(in srgb,var(--shop-theme) 5%,white);--customer-line:var(--shop-line)}
+.customer-app [aria-current=page],.customer-app .customer-option input:checked+span{background:var(--shop-soft);color:var(--shop-primary);border-color:var(--shop-primary);box-shadow:none}
+.cashier-app{--cash-brand:var(--shop-primary);--cash-accent:var(--shop-primary);--cash-bg:color-mix(in srgb,var(--shop-theme) 5%,white);--cash-line:var(--shop-line)}
+.cashier-table-card.active,.checkout-options input:checked+span{background:var(--shop-soft);border-color:var(--shop-primary);box-shadow:inset 0 0 0 1px var(--shop-primary)}
+.checkout-summary,.cashier-qty,.cashier-count,.cashier-nav{background:var(--shop-soft)}
+.service-app{--svc-gold:var(--shop-light);--svc-bg:color-mix(in srgb,var(--shop-dark) 20%,#101521);--svc-surface:color-mix(in srgb,var(--shop-dark) 14%,#182235)}
+.service-app .service-header{background:color-mix(in srgb,var(--shop-dark) 30%,#172132)}
+.service-nav a[aria-current=page]{background:var(--shop-primary);color:white}
+.service-filter.active{background:var(--shop-primary);color:white;border-color:var(--shop-light)}
+.staff-alert-head,.staff-alert-service{background:var(--shop-primary);border-color:var(--shop-primary);color:white}
+.staff-alert-trigger:not(.has-alerts):not(.is-offline),.staff-alert-info strong,.staff-alert-sound{color:var(--shop-primary)}
+.staff-alert-icon,.staff-alert-badge{background:var(--shop-soft);color:var(--shop-primary)}
+.receipt-brand h1,.receipt-footer strong,.print-paper header h1{color:var(--shop-primary)}
+.print-actions button{background:var(--shop-primary)}
+.qr-brand,.qr-table-code{color:var(--shop-primary)}
+@media print{.receipt-brand h1,.receipt-footer strong,.print-paper header h1{color:#111}}

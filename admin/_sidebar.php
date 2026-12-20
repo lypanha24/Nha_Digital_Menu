@@ -1,23 +1,26 @@
 <?php
 $currentPage = basename($_SERVER['PHP_SELF']);
+$adminLinks = [
+    ['dashboard', 'index.php', 'layout-dashboard', staffL('ផ្ទាំងគ្រប់គ្រង','Dashboard')],
+    ['menu', 'menu.php', 'coffee', staffL('គ្រប់គ្រង Menu','Menu Management')],
+    ['categories', 'categories.php', 'folder-tree', staffL('ប្រភេទមុខទំនិញ','Categories')],
+    ['tables-qr', 'tables_qr.php', 'qr-code', staffL('តុ & QR Code','Tables & QR Code')],
+    ['sales', 'sales.php', 'chart-no-axes-combined', staffL('របាយការណ៍លក់','Sales Report')],
+    ['settings', 'settings.php', 'settings', staffL('ការកំណត់ប្រព័ន្ធ','System Settings')],
+    ['backup', 'backup.php', 'database-backup', staffL('បម្រុងទុកទិន្នន័យ','Database Backup')],
+    ['users', 'users.php', 'users-round', staffL('គ្រប់គ្រងគណនី','User Management')],
+];
 ?>
-<aside class="admin-sidebar no-print">
-  <div style="display:flex; align-items:center; gap:10px; padding:6px 8px 16px; border-bottom:1px solid #333;">
-    <div class="brand-logo" style="width:36px; height:36px; font-size:16px;">S</div>
-    <div>
-      <div style="font-weight:800; font-size:15px;">Sauber Admin</div>
-      <div style="font-size:11px; color:#A8A29E;"><?= e($_SESSION['admin_name'] ?? 'Admin') ?></div>
-    </div>
+<aside class="admin-sidebar no-print" id="admin-sidebar" aria-label="<?= e(staffL('ការគ្រប់គ្រងហាង','Store management')) ?>">
+  <div class="admin-sidebar-heading">
+    <div class="admin-sidebar-title"><?= e(staffL('ការគ្រប់គ្រងហាង', 'Store management')) ?></div>
+    <button type="button" class="admin-sidebar-close" data-admin-sidebar-close aria-label="<?= e(staffL('បិទ Sidebar','Close sidebar')) ?>"><?= staffIcon("x") ?></button>
   </div>
-
-  <a href="index.php" class="admin-nav-link <?= $currentPage === 'index.php' ? 'active' : '' ?>">📊 ផ្ទាំងគ្រប់គ្រង</a>
-  <a href="menu.php" class="admin-nav-link <?= $currentPage === 'menu.php' ? 'active' : '' ?>">☕ គ្រប់គ្រង Menu</a>
-  <a href="categories.php" class="admin-nav-link <?= $currentPage === 'categories.php' ? 'active' : '' ?>">📂 ប្រភេទមុខទំនិញ</a>
-  <a href="tables_qr.php" class="admin-nav-link <?= $currentPage === 'tables_qr.php' ? 'active' : '' ?>">📱 តុ &amp; QR Code</a>
-
-  <div style="margin-top:auto; padding-top:14px; border-top:1px solid #333; display:flex; flex-direction:column; gap:6px;">
-    <a href="../service/index.php" target="_blank" class="admin-nav-link">🔔 បើក Service Alert</a>
-    <a href="../index.php?table=T01" target="_blank" class="admin-nav-link">🍽️ មើល Menu ភ្ញៀវ</a>
-    <a href="logout.php" class="admin-nav-link" style="color:#FCA5A5;">🚪 ចាកចេញ</a>
+  <?php foreach ($adminLinks as [$url, $script, $icon, $label]): ?>
+    <a href="<?= e($url) ?>" class="admin-nav-link<?= $currentPage === $script ? ' active' : '' ?>" <?= $currentPage === $script ? 'aria-current="page"' : '' ?> aria-label="<?= e($label) ?>"><span class="admin-nav-icon" aria-hidden="true"><?= staffIcon($icon) ?></span><span class="admin-nav-label"><?= e($label) ?></span></a>
+  <?php endforeach; ?>
+  <div class="admin-sidebar-footer">
+    <a href="tables-qr#qr-list" class="admin-nav-link" aria-label="<?= e(staffL('មើល Menu តាម QR','View QR Menu')) ?>" ><span class="admin-nav-icon" aria-hidden="true"><?= staffIcon("utensils") ?></span><span class="admin-nav-label"><?= e(staffL('មើល Menu តាម QR','View QR Menu')) ?></span></a>
   </div>
 </aside>
+<div class="admin-sidebar-overlay no-print" data-admin-sidebar-overlay hidden></div>

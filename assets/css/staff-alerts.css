@@ -1,0 +1,38 @@
+/* Shared alert overlay for authenticated staff pages. */
+.staff-alert-dock,.staff-alert-panel { font-family:"Kantumruy Pro","Plus Jakarta Sans","Khmer UI",system-ui,sans-serif; line-height:1.5; }
+.staff-alert-dock[hidden],.staff-alert-panel[hidden] { display:none!important; }
+.staff-alert-dock { position:fixed; bottom:15px; right:16px; z-index:3500; }
+.staff-alert-trigger { display:flex; align-items:center; gap:7px; min-height:44px; border:1px solid #c3ad95; background:#fff; color:#482116; font-size:13px; font-weight:800; padding:8px 13px; border-radius:999px; box-shadow:0 6px 22px #23160e28; cursor:pointer; }
+.staff-alert-trigger.has-alerts { background:#a5232b; color:#fff; border-color:#a5232b; }
+.staff-alert-trigger.is-offline { background:#81541e; border-color:#81541e; color:#fff; }
+.staff-alert-badge { display:grid; place-items:center; min-width:24px; height:24px; padding:0 6px; background:#f0e7dc; color:#482116; border-radius:30px; font-size:12px; }
+.staff-alert-trigger.has-alerts .staff-alert-badge,.staff-alert-trigger.is-offline .staff-alert-badge { background:#fff; color:#9f2130; }
+.staff-alert-panel { position:fixed; inset:auto 16px 70px auto; z-index:3501; margin:0; padding:0; width:min(360px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 90px); overflow:auto; background:#fff; color:#282019; border:1px solid #e6d9ca; border-radius:16px; box-shadow:0 18px 48px #24170c35; }
+.staff-alert-panel::backdrop { background:transparent; }
+.staff-alert-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 15px; background:#482116; color:#fff; }
+.staff-alert-head strong { font-size:16px; font-weight:800; }
+.staff-alert-subtitle { display:block; color:#f5dabb; font-size:11px; margin-top:2px; }
+.staff-alert-close { border:0; border-radius:9px; color:white; background:#ffffff24; width:33px; height:33px; font-size:23px; cursor:pointer; }
+.staff-alert-list { padding:10px; display:grid; gap:8px; max-height:min(48dvh,370px); overflow:auto; }
+.staff-alert-item { display:flex; align-items:flex-start; gap:9px; border:1px solid #e8dbca; background:#fdf9f3; border-radius:11px; padding:9px; min-width:0; }
+.staff-alert-item.call { border-color:#f0c8c6; background:#fff2f1; }
+.staff-alert-icon { flex:0 0 33px; height:33px; display:grid; place-items:center; background:#f5e4ce; border-radius:8px; font-size:17px; }
+.staff-alert-item.call .staff-alert-icon { background:#ffe0df; }
+.staff-alert-info { flex:1; min-width:0; overflow-wrap:anywhere; }
+.staff-alert-info strong,.staff-alert-info span,.staff-alert-info small { display:block; }
+.staff-alert-info strong { font-size:15px; font-weight:800; color:#482116; }
+.staff-alert-info span { font-size:13px; color:#3d3127; font-weight:700; }
+.staff-alert-info small { font-size:11px; color:#786d62; }
+.staff-alert-empty { text-align:center; font-size:13px; color:#746a60; padding:16px 7px; }
+.staff-alert-footer { display:flex; gap:8px; justify-content:space-between; padding:10px 12px; border-top:1px solid #e8e1d8; }
+.staff-alert-sound,.staff-alert-service { min-height:39px; display:flex; align-items:center; justify-content:center; flex:1; padding:7px 8px; border-radius:9px; font-size:12px; font-weight:750; text-decoration:none; cursor:pointer; text-align:center; }
+.staff-alert-sound { color:#482116; background:#f8f4ee; border:1px solid #e4daca; }
+.staff-alert-sound[aria-pressed=true] { background:#dff3e5; color:#145936; border-color:#b7dfc3; }
+.staff-alert-service { color:white; background:#482116; border:1px solid #482116; }
+.staff-alert-dock button:focus-visible,.staff-alert-panel button:focus-visible,.staff-alert-panel a:focus-visible { outline:3px solid #d6a878; outline-offset:2px; }
+.staff-alert-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:480px) { .staff-alert-dock { right:12px;bottom:12px; }.staff-alert-panel { right:12px;bottom:65px; } }
+@media print { .staff-alert-dock,.staff-alert-panel { display:none!important; } }
+
+/* Leave the payment controls unobstructed on the desktop cashier. */
+@media(min-width:851px){.cashier-app .staff-alert-dock{left:16px;right:auto}.cashier-app .staff-alert-panel{left:16px;right:auto}}

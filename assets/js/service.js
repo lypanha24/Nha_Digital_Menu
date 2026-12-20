@@ -1,333 +1,386 @@
-/**
- * Sauber Digital Menu — Service Dashboard Live Polling & Web Audio Alert
- */
 (() => {
-  const CURRENCY = (window.SERVICE_CONFIG && window.SERVICE_CONFIG.currency) || '$';
-
-  let soundEnabled = false;
-  let audioCtx = null;
-  let lastOrderId = null;
-  let lastAlertId = null;
-  let activeFilter = 'ALL';
-  let currentOrders = [];
-
-  const els = {
-    serverClock: document.getElementById('serverClock'),
-    soundToggleBtn: document.getElementById('soundToggleBtn'),
-    testSoundBtn: document.getElementById('testSoundBtn'),
-    alertsSection: document.getElementById('alertsSection'),
-    alertsList: document.getElementById('alertsList'),
-    ordersBoard: document.getElementById('ordersBoard'),
-    filterTabs: document.getElementById('filterTabs'),
-    toast: document.getElementById('toast'),
-    countAll: document.getElementById('countAll'),
-    countPending: document.getElementById('countPending'),
-    countPreparing: document.getElementById('countPreparing'),
-    countReady: document.getElementById('countReady'),
-    countServed: document.getElementById('countServed'),
+  const cfg = window.SERVICE_CONFIG;
+  const kitchen = cfg.mode === 'kitchen';
+  const $ = id => document.getElementById(id);
+  const STATUS = ['PENDING', 'PREPARING', 'READY', 'SERVED'];
+  const labels = {
+    PENDING: window.staffT('កម្ម៉ង់ថ្មី'), PREPARING: window.staffT('កំពុងរៀបចំ'), READY: window.staffT('រួចរាល់'), SERVED: window.staffT('បានបម្រើ')
   };
+  const alertLabels = {CALL_STAFF:window.staffT('ហៅបុគ្គលិក'), REQUEST_BILL:window.staffT('សុំគិតលុយ'), WATER:window.staffT('សុំទឹកផឹក'), OTHER:window.staffT('សំណើផ្សេងៗ')};
+  const mutationsInProgress = new Set();
+  let orders = [], alerts = [], tables = [];
+  let selectedTable = '', filter = 'ALL';
+  let connected = false, initialized = false, polling = false, refreshRequested = false;
+  let pollTimer, snapshotSignature = '', clockOffset = 0;
 
-  function showToast(msg) {
-    els.toast.textContent = msg;
-    els.toast.classList.add('show');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => els.toast.classList.remove('show'), 3200);
+  function el(tag, cls, value) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (value != null) node.textContent = String(value);
+    return node;
   }
-
-  function ensureAudioContext() {
-    if (!audioCtx) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx) audioCtx = new Ctx();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
+  function button(cls, text, attributes = {}) {
+    const node = el('button', cls, text);
+    node.type = 'button';
+    Object.assign(node.dataset, attributes);
+    const icon = {'resolve-action':'check','table-action':'power','action-accept':'check','action-ready':'circle-check','action-served':'check','action-cancel':'x'};
+    const actionClass=Object.keys(icon).find(key=>node.classList.contains(key));
+    if(actionClass)node.dataset.uiIcon=icon[actionClass];
+    return node;
   }
-
-  /**
-   * បង្កើតសំឡេងរោទិ៍ច្បាស់ៗតាម Web Audio API (មិនបាច់ពឹង MP3 ក៏ឮដែរ)
-   * type: 'order' (សំឡេង Ding-Dong 2 តុង) | 'alert' (សំឡេងរោទិ៍ 3 ដងលឿន)
-   */
-  function playAlertSound(type = 'order') {
-    if (!soundEnabled) return;
-    ensureAudioContext();
-    if (!audioCtx) return;
-
-    const now = audioCtx.currentTime;
-    const notes = type === 'alert' ? [880, 1100, 880, 1100] : [660, 880, 1046];
-    const step = type === 'alert' ? 0.16 : 0.18;
-
-    notes.forEach((freq, idx) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type === 'alert' ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * step);
-
-      gain.gain.setValueAtTime(0.001, now + idx * step);
-      gain.gain.exponentialRampToValueAtTime(0.35, now + idx * step + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * step + step + 0.12);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now + idx * step);
-      osc.stop(now + idx * step + step + 0.14);
+  function amount(value) { return cfg.currency + Number(value || 0).toFixed(2); }
+  function empty(message) { return el('p', 'service-empty', message); }
+  function toast(message, error = false) {
+    const node = $('toast');
+    node.textContent = message;
+    node.classList.toggle('error', error);
+    node.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { node.hidden = true; }, 3600);
+  }
+  function setConnection(state) {
+    connected = state === 'live';
+    $('connectionStatus').dataset.state = state;
+    $('connectionLabel').textContent = connected ? 'LIVE' : state === 'offline' ? 'OFFLINE' : window.staffT('កំពុងភ្ជាប់...');
+    $('offlineBanner').hidden = state !== 'offline';
+    if (state === 'offline') window.StaffAlerts?.offline();
+    syncActionAvailability();
+  }
+  function syncActionAvailability() {
+    document.querySelectorAll('[data-mutation]').forEach(node => {
+      const pending = mutationsInProgress.has(node.dataset.mutation);
+      node.disabled = !connected || pending || node.dataset.blocked === '1';
+      node.classList.toggle('staff-action-pending',pending);
+      if (pending) node.setAttribute('aria-busy','true');
+      else node.removeAttribute('aria-busy');
     });
   }
 
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function elapsed(timestamp) {
+    const node = el('span', 'ticket-age');
+    node.dataset.elapsed = String(timestamp || 0);
+    updateElapsed(node);
+    return node;
   }
-
-  function alertTypeLabel(type) {
-    const map = {
-      CALL_STAFF: '🙋‍♂️ ហៅបុគ្គលិក',
-      REQUEST_BILL: '🧾 សុំគិតលុយ',
-      WATER: '🥤 សុំទឹកផឹក',
-      OTHER: '💬 សំណើផ្សេងៗ',
-    };
-    return map[type] || type;
+  function updateElapsed(node) {
+    const seconds = Math.max(0, Math.floor(Date.now()/1000 + clockOffset - Number(node.dataset.elapsed)));
+    const minutes = Math.floor(seconds / 60);
+    node.textContent = seconds < 60 ? window.staffT('ក្រោម 1 នាទី') : minutes < 60 ? minutes + window.staffT(' នាទី') : Math.floor(minutes/60) + window.staffT(' ម៉ោង ') + minutes%60 + window.staffT(' នាទី');
+    node.classList.toggle('long-wait', minutes >= 15);
   }
+  function updateAllElapsed() { document.querySelectorAll('[data-elapsed]').forEach(updateElapsed); }
 
-  function statusLabel(status) {
-    const map = {
-      PENDING: 'Order ថ្មី',
-      PREPARING: 'កំពុងរៀបចំ',
-      READY: 'រួចរាល់',
-      SERVED: 'បានបម្រើ',
-    };
-    return map[status] || status;
-  }
-
-  function renderAlerts(alerts) {
-    if (!alerts || !alerts.length) {
-      els.alertsSection.style.display = 'none';
-      els.alertsList.innerHTML = '';
-      return;
+  function tableGroups() {
+    const groups = new Map(tables.map(table => [table.table_code, {table, orders:[], alerts:[]}]));
+    function group(code) {
+      if (!groups.has(code)) groups.set(code,{table:{table_code:code,table_name:code,is_active:0},orders:[],alerts:[]});
+      return groups.get(code);
     }
-
-    els.alertsSection.style.display = 'block';
-    els.alertsList.innerHTML = alerts
-      .map(
-        (a) => `
-        <div class="alert-card">
-          <div>
-            <div style="font-size:20px; font-weight:800;">តុ ${escapeHtml(a.table_code)}</div>
-            <div style="font-weight:700; font-size:14px; margin-top:2px;">${alertTypeLabel(a.alert_type)}</div>
-            <div style="font-size:13px; opacity:0.9;">${escapeHtml(a.message)}</div>
-          </div>
-          <button class="btn-action" style="flex:0 0 auto; background:#fff; color:#991B1B; padding:10px 14px;" data-resolve-alert="${a.id}">
-            ✓ ដោះស្រាយរួច
-          </button>
-        </div>
-      `
-      )
-      .join('');
+    orders.forEach(order => group(order.table_code).orders.push(order));
+    alerts.forEach(alert => group(alert.table_code).alerts.push(alert));
+    return Array.from(groups.values());
+  }
+  function tableOccupied(group) {
+    return Boolean(group.table.occupied_since || group.orders.length || group.alerts.length);
   }
 
-  function renderOrders() {
-    const counts = { ALL: currentOrders.length, PENDING: 0, PREPARING: 0, READY: 0, SERVED: 0 };
-    currentOrders.forEach((o) => {
-      if (counts[o.status] !== undefined) counts[o.status]++;
+  function markEntry(node, animate, index = 0) {
+    if (!animate) return;
+    node.classList.add("staff-live-enter");
+    node.style.setProperty("--staff-live-delay",Math.min(index * 35, 140)+"ms");
+  }
+
+  function renderAlerts(animated = new Set()) {
+    $('alertsSection').hidden = alerts.length === 0;
+    $('alertCount').textContent = alerts.length;
+    const holder = $('alertsList');
+    holder.replaceChildren();
+    alerts.forEach((alert, index) => {
+      const card = el('article','alert-card');
+      markEntry(card,animated.has(alert.id),index);
+      const info = el('div','alert-info');
+      const heading = el('div','alert-heading');
+      heading.append(el('strong','', window.staffT('តុ ') + alert.table_code), elapsed(alert.created_timestamp));
+      info.append(heading,el('h3','',alertLabels[alert.alert_type] || alert.alert_type),el('p','',alert.message));
+      card.append(info,button('service-action resolve-action',window.staffT('ដោះស្រាយរួច'),{resolveAlert:alert.id,mutation:'alert-'+alert.id}));
+      holder.append(card);
     });
-
-    els.countAll.textContent = counts.ALL;
-    els.countPending.textContent = counts.PENDING;
-    els.countPreparing.textContent = counts.PREPARING;
-    els.countReady.textContent = counts.READY;
-    els.countServed.textContent = counts.SERVED;
-
-    const list =
-      activeFilter === 'ALL'
-        ? currentOrders
-        : currentOrders.filter((o) => o.status === activeFilter);
-
-    if (!list.length) {
-      els.ordersBoard.innerHTML = `
-        <div style="grid-column:1/-1; text-align:center; padding:48px 16px; color:#94A3B8; background:#1E293B; border-radius:18px;">
-          ☕ មិនទាន់មាន Order ក្នុងផ្នែកនេះទេ
-        </div>
-      `;
-      return;
-    }
-
-    els.ordersBoard.innerHTML = list
-      .map((order) => {
-        const itemsHtml = (order.items || [])
-          .map(
-            (it) => `
-            <li>
-              <span>
-                <strong style="color:#FDE68A;">${it.quantity}×</strong> ${escapeHtml(it.item_name_km)}
-                ${it.item_note ? `<div style="font-size:12px; color:#94A3B8;">📝 ${escapeHtml(it.item_note)}</div>` : ''}
-              </span>
-              <span style="font-weight:600;">${CURRENCY}${Number(it.subtotal).toFixed(2)}</span>
-            </li>
-          `
-          )
-          .join('');
-
-        let actionBtns = '';
-        if (order.status === 'PENDING') {
-          actionBtns = `
-            <button class="btn-action btn-accept" data-order-id="${order.id}" data-next="PREPARING">👨‍🍳 ទទួល Order</button>
-            <button class="btn-action btn-cancel" data-order-id="${order.id}" data-next="CANCELLED">✕</button>
-          `;
-        } else if (order.status === 'PREPARING') {
-          actionBtns = `
-            <button class="btn-action btn-ready" data-order-id="${order.id}" data-next="READY">🔔 រួចរាល់ (Ready)</button>
-          `;
-        } else if (order.status === 'READY') {
-          actionBtns = `
-            <button class="btn-action btn-served" data-order-id="${order.id}" data-next="SERVED">🍽️ បានបម្រើ (Served)</button>
-          `;
-        } else if (order.status === 'SERVED') {
-          actionBtns = `
-            <button class="btn-action btn-paid" data-order-id="${order.id}" data-next="PAID">💵 ទូទាត់រួច (Paid)</button>
-          `;
+  }
+  function renderTables(animated = new Set()) {
+    const groups = tableGroups();
+    const holder = $('tableBoard');
+    holder.replaceChildren();
+    if (selectedTable && !groups.some(group => group.table.table_code === selectedTable)) selectedTable = '';
+    if (!groups.length) holder.append(empty(window.staffT('មិនទាន់មានតុទេ')));
+    $('showAllTables').setAttribute('aria-pressed',String(!selectedTable));
+    let free = 0, occupied = 0;
+    groups.forEach((group, index) => {
+      const {table} = group;
+      const active = Number(table.is_active) === 1;
+      const busy = tableOccupied(group);
+      if (active) busy ? occupied++ : free++;
+      const state = active ? busy ? 'occupied' : 'free' : 'disabled';
+      const card = el('article','table-card '+state+(selectedTable === table.table_code ? ' selected' : ''));
+      markEntry(card,animated.has(table.table_code),index);
+      const choose = button('table-select','',{tableSelect:table.table_code});
+      choose.setAttribute('aria-pressed',String(selectedTable === table.table_code));
+      const top = el('div','table-card-head');
+      const badge = el('span','table-state',state === 'occupied' ? window.staffT('កំពុងប្រើ') : state === 'free' ? window.staffT('ទំនេរ') : window.staffT('បានបិទ'));
+      const code=el('strong','table-code',table.table_code);code.dataset.uiIcon='layout-dashboard';top.append(code,badge);
+      const details = el('span','table-card-details',table.table_name || table.table_code);
+      const counts = el('div','table-card-counts');
+      if (table.seats) counts.append(el('span','',table.seats+window.staffT(' កៅអី')));
+      counts.append(el('span','',group.orders.length+' Order'),el('span','',group.alerts.length+window.staffT(' សំណើ')));
+      choose.append(top,details,counts);
+      card.append(choose);
+      if (table.id && (active || busy)) {
+        const releaseBlocked = busy && (group.orders.length > 0 || group.alerts.length > 0);
+        const action = button('table-action',busy ? window.staffT('សម្គាល់ទំនេរ') : window.staffT('សម្គាល់មានភ្ញៀវ'),{
+          tableId:table.id, occupied:String(!busy), mutation:'table-'+table.id
+        });
+        action.setAttribute('aria-label',action.textContent+' '+table.table_code);
+        if (releaseBlocked) {
+          action.dataset.blocked = '1';
+          action.title = window.staffT('សូមបញ្ចប់ Order និងសំណើមុនសម្គាល់ទំនេរ');
         }
+        card.append(action);
+      }
+      holder.append(card);
+    });
+    $('countFreeTables').textContent = free;
+    $('countOccupiedTables').textContent = occupied;
+    $('metricPending').textContent = orders.filter(order => order.status === 'PENDING').length;
+    $('metricAlerts').textContent = alerts.length;
+  }
 
-        return `
-          <article class="order-ticket status-${order.status}">
-            <div class="ticket-head">
-              <div>
-                <div class="ticket-table">តុ ${escapeHtml(order.table_code)}</div>
-                <div style="font-size:12px; color:#94A3B8;">${escapeHtml(order.order_code)} • ${escapeHtml(order.created_at)}</div>
-              </div>
-              <span class="status-badge badge-${order.status}">${statusLabel(order.status)}</span>
-            </div>
+  function ticket(order, animate = false, index = 0) {
+    const card = el('article','order-ticket status-'+order.status);
+    card.dataset.orderCode = order.order_code;
+    markEntry(card,animate,index);
+    const head = el('div','ticket-head');
+    const identity = el('div','ticket-identity');
+    identity.append(el('h3','ticket-table',window.staffT('តុ ')+order.table_code),el('span','ticket-code',order.order_code),
+      el('time','ticket-time',order.created_at));
+    const badge = el('span','status-badge badge-'+order.status,labels[order.status]);
+    head.append(identity,badge);
+    const age = el('div','ticket-duration');
+    age.append(el('span','',window.staffT('រយៈពេលកម្ម៉ង់')),elapsed(order.created_timestamp));
+    const list = el('ul','ticket-items');
+    (order.items || []).forEach(item => {
+      const line = el('li','ticket-line');
+      const qty = el('strong','ticket-quantity',item.quantity+'×');
+      const description = el('div','ticket-item-info');
+      description.append(el('strong','ticket-item-name',(window.staffLanguage === "en" ? item.item_name_en || item.item_name_km : item.item_name_km || item.item_name_en)));
+      if (window.staffLanguage !== "en" && item.item_name_en && item.item_name_en !== item.item_name_km) description.append(el('span','ticket-item-en',item.item_name_en));
+      (item.options || []).forEach(option => {
+        description.append(el('div','ticket-option',(window.staffLanguage === "en" ? option.group_en || option.group_km : option.group_km || option.group_en)+': '+(window.staffLanguage === "en" ? option.name_en || option.name_km : option.name_km || option.name_en)));
+      });
+      if (item.item_note) description.append(el('p','ticket-item-note',window.staffT('កំណត់ចំណាំ: ')+item.item_note));
+      line.append(qty,description);
+      if (!kitchen) line.append(el('span','ticket-item-price',amount(item.subtotal)));
+      list.append(line);
+    });
+    card.append(head,age,list);
+    if (order.customer_note) card.append(el('p','ticket-note',window.staffT('កំណត់ចំណាំ: ')+order.customer_note));
+    if (!kitchen) {
+      const total = el('div','ticket-total');
+      total.append(el('span','',window.staffT('សរុប')),el('strong','',amount(order.total_amount)));
+      card.append(total);
+    }
+    const actions = el('div','ticket-actions');
+    const print = el('a','ticket-print','Print');
+    print.dataset.uiIcon='printer'; print.href = 'ticket?id='+encodeURIComponent(order.id);
+    print.target = '_blank';
+    print.rel = 'noopener';
+    print.setAttribute('aria-label','Print Kitchen Ticket '+order.order_code);
+    actions.append(print);
+    const action = {
+      PENDING:['PREPARING',window.staffT('ទទួល Order'),'accept'],
+      PREPARING:['READY',window.staffT('រួចរាល់'),'ready'],
+      READY:['SERVED',window.staffT('បានបម្រើ'),'served'],
+      SERVED:null
+    }[order.status];
+    if (action && (!kitchen || order.status === 'PENDING' || order.status === 'PREPARING')) {
+      actions.append(button('service-action action-'+action[2],action[1],{orderId:order.id,next:action[0],mutation:'order-'+order.id}));
+    }
+    if (!kitchen && order.status === 'SERVED') {
+      const cashier = el('a','service-action action-paid',window.staffT('គិតលុយ (Cashier)'));
+      cashier.dataset.uiIcon='wallet'; cashier.href = '../cashier/dashboard?table='+encodeURIComponent(order.table_code);
+      actions.append(cashier);
+    }
+    if (!kitchen && order.status === 'PENDING') actions.append(button('service-action action-cancel',window.staffT('បោះបង់'),{orderId:order.id,next:'CANCELLED',mutation:'order-'+order.id}));
+    if (kitchen && order.status === 'READY') actions.append(el('span','ready-label',window.staffT('រង់ចាំបុគ្គលិកបម្រើ')));
+    card.append(actions);
+    return card;
+  }
+  function renderOrders(animated = new Set()) {
+    const groups = tableGroups();
+    const scoped = selectedTable ? orders.filter(order => order.table_code === selectedTable) : orders;
+    $('countAll').textContent = scoped.length;
+    STATUS.forEach(status => {
+      const id = 'count'+status[0]+status.slice(1).toLowerCase();
+      $(id).textContent = scoped.filter(order => order.status === status).length;
+    });
+    $('ordersHeading').textContent = selectedTable ? window.staffT('កម្ម៉ង់តុ ')+selectedTable : window.staffT('កម្ម៉ង់តាមតុ');
+    $('clearTableFilter').hidden = !selectedTable;
+    const holder = $('ordersBoard');
+    holder.dataset.tableFiltered = String(Boolean(selectedTable));
+    holder.replaceChildren();
+    groups.forEach(group => {
+      if (selectedTable && group.table.table_code !== selectedTable) return;
+      const matching = group.orders.filter(order => filter === 'ALL' || order.status === filter);
+      if (!matching.length) return;
+      const section = el('section','order-group');
+      section.dataset.tableGroup = group.table.table_code;
+      const heading = el('div','order-group-heading');
+      heading.append(el('h3','',window.staffT('តុ ')+group.table.table_code),el('span','',matching.length+' Order'));
+      const board = el('div','orders-board');
+      matching.forEach((order,index) => board.append(ticket(order,animated.has(order.id),index)));
+      section.append(heading,board);
+      holder.append(section);
+    });
+    if (!holder.childElementCount) holder.append(empty(window.staffT('មិនមានកម្ម៉ង់ក្នុងផ្នែកនេះទេ')));
+  }
+  function renderKitchen(animated = new Set()) {
+    document.querySelectorAll('[data-kitchen-column]').forEach(column => {
+      const status = column.dataset.kitchenColumn;
+      const list = orders.filter(order => order.status === status);
+      document.querySelector('[data-kitchen-count="'+status+'"]').textContent = list.length;
+      column.replaceChildren();
+      list.forEach((order,index) => column.append(ticket(order,animated.has(order.id),index)));
+      if (!list.length) column.append(empty(window.staffT('មិនមានកម្ម៉ង់')));
+    });
+  }
+  function renderAll(motion) {
+    if (kitchen) renderKitchen(motion.orders);
+    else { renderAlerts(motion.alerts); renderTables(motion.tables); renderOrders(motion.orders); }
+    syncActionAvailability();
+  }
 
-            <ul class="ticket-items">${itemsHtml}</ul>
-
-            ${order.customer_note ? `<div class="ticket-note">📝 ${escapeHtml(order.customer_note)}</div>` : ''}
-
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px solid #334155; font-weight:800;">
-              <span style="color:#94A3B8; font-size:13px;">សរុប</span>
-              <span style="font-size:18px; color:#38BDF8;">${CURRENCY}${Number(order.total_amount).toFixed(2)}</span>
-            </div>
-
-            <div class="ticket-actions">${actionBtns}</div>
-          </article>
-        `;
-      })
-      .join('');
+  function redirectLogin(status) {
+    location.href = status === 403 ? '../admin/password' : '../admin/login?next='+cfg.mode;
+  }
+  function updateSnapshot(data) {
+    const previousOrders = new Map(orders.map(order=>[order.id,order.status]));
+    const previousAlerts = new Set(alerts.map(alert=>alert.id));
+    const previousTables = new Map(tableGroups().map(group=>[group.table.table_code,tableOccupied(group)]));
+    orders = data.orders || [];
+    alerts = data.alerts || [];
+    tables = data.tables || [];
+    clockOffset = Number(data.server_timestamp || Date.now()/1000)-Date.now()/1000;
+    $('serverClock').textContent = data.server_time || '';
+    const signature = JSON.stringify([orders,alerts,tables]);
+    if (!initialized || signature !== snapshotSignature) {
+      snapshotSignature = signature;
+      const motion = {
+        orders:new Set(orders.filter(order=>previousOrders.get(order.id)!==order.status).map(order=>order.id)),
+        alerts:new Set(alerts.filter(alert=>!previousAlerts.has(alert.id)).map(alert=>alert.id)),
+        tables:new Set(tableGroups().filter(group=>previousTables.get(group.table.table_code)!==tableOccupied(group)).map(group=>group.table.table_code))
+      };
+      renderAll(motion);
+    }
+    initialized = true;
+    setConnection('live');
+    updateAllElapsed();
+    window.StaffAlerts?.update(orders,alerts);
   }
 
   async function pollLive() {
+    clearTimeout(pollTimer);
+    if (polling) { refreshRequested = true; return; }
+    polling = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch('../api/get_live_orders.php', { cache: 'no-store' });
-      const data = await res.json();
-      if (!data.success) return;
+      const response = await fetch('../api/get_live_orders.php',{cache:'no-store',signal:controller.signal});
+      if (response.status === 401 || response.status === 403) { redirectLogin(response.status); return; }
+      if (!response.ok) throw new Error('Connection failed');
+      const data = await response.json();
+      if (!data.success) throw new Error('Invalid response');
+      updateSnapshot(data);
+    } catch {
+      setConnection('offline');
+    } finally {
+      clearTimeout(timeout);
+      polling = false;
+      const delay = refreshRequested ? 0 : 3000;
+      refreshRequested = false;
+      pollTimer = setTimeout(pollLive, delay);
+    }
+  }
+  async function mutate(key, endpoint, payload) {
+    if (!connected || mutationsInProgress.has(key)) return;
+    mutationsInProgress.add(key);
+    syncActionAvailability();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch('../api/'+endpoint,{
+        method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':cfg.csrfToken},
+        body:JSON.stringify(payload),signal:controller.signal
+      });
+      if (response.status === 401) { redirectLogin(401); return; }
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || window.staffT('មិនអាចរក្សាទុកបាន'));
+      toast(data.message || window.staffT('រក្សាទុកដោយជោគជ័យ'));
+    } catch (error) {
+      toast(error.name === 'AbortError' ? window.staffT('សំណើចំណាយពេលយូរ សូមពិនិត្យស្ថានភាពម្ដងទៀត') : error.message, true);
+    } finally {
+      clearTimeout(timeout);
+      mutationsInProgress.delete(key);
+      syncActionAvailability();
+      pollLive();
+    }
+  }
+  async function confirmCancellation() {
+    if (!window.Swal) return window.confirm(window.staffT('តើអ្នកចង់បោះបង់កម្ម៉ង់នេះមែនទេ?'));
+    const result = await Swal.fire({
+      title:window.staffT('បោះបង់កម្ម៉ង់?'),text:window.staffT('តើអ្នកចង់បោះបង់កម្ម៉ង់នេះមែនទេ?'),icon:'warning',
+      showCancelButton:true,confirmButtonText:window.staffT('បោះបង់កម្ម៉ង់'),cancelButtonText:window.staffT('ត្រឡប់ក្រោយ'),
+      confirmButtonColor:'#b91c1c',background:'#182437',color:'#f8fafc'
+    });
+    return result.isConfirmed;
+  }
 
-      els.serverClock.textContent = data.server_time || '';
-
-      // ត្រួតពិនិត្យថាមាន Order ថ្មី ឬ Alert ថ្មី ដើម្បីបន្លឺសំឡេង Alert
-      if (lastOrderId !== null && data.latest_pending_order_id > lastOrderId) {
-        playAlertSound('order');
-        showToast('🔔 មាន Order ថ្មីទើបចូល!');
-      }
-      if (lastAlertId !== null && data.latest_open_alert_id > lastAlertId) {
-        playAlertSound('alert');
-        showToast('🚨 មានភ្ញៀវចុចហៅបុគ្គលិក!');
-      }
-
-      lastOrderId = data.latest_pending_order_id;
-      lastAlertId = data.latest_open_alert_id;
-
-      currentOrders = data.orders || [];
-      renderAlerts(data.alerts || []);
+  $('refreshBtn').addEventListener('click',pollLive);
+  if (!kitchen) {
+    $('filterTabs').addEventListener('click',event => {
+      const target = event.target.closest('[data-filter]');
+      if (!target) return;
+      filter = target.dataset.filter;
+      $('filterTabs').querySelectorAll('[data-filter]').forEach(tab => {
+        tab.classList.toggle('active',tab === target);
+        tab.setAttribute('aria-pressed',String(tab === target));
+      });
       renderOrders();
-    } catch (err) {
-      console.error('Polling error:', err);
-    }
+      syncActionAvailability();
+    });
+    function clearTableFilter() { selectedTable=''; renderTables(); renderOrders(); syncActionAvailability(); }
+    $('showAllTables').addEventListener('click',clearTableFilter);
+    $('clearTableFilter').addEventListener('click',clearTableFilter);
   }
-
-  async function updateOrderStatus(orderId, nextStatus) {
-    if (nextStatus === 'CANCELLED' && !confirm('តើអ្នកពិតជាចង់បោះបង់ Order នេះមែនទេ?')) {
+  document.addEventListener('click', async event => {
+    const select = event.target.closest('[data-table-select]');
+    if (select) {
+      selectedTable = selectedTable === select.dataset.tableSelect ? '' : select.dataset.tableSelect;
+      renderTables(); renderOrders(); syncActionAvailability();
+      if (selectedTable && matchMedia('(max-width:740px)').matches) $('ordersHeading').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       return;
     }
-    try {
-      const res = await fetch('../api/update_order_status.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order_id: Number(orderId), status: nextStatus }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast('✅ ' + data.message);
-        pollLive();
-      }
-    } catch (err) {
-      showToast('❌ មានបញ្ហាក្នុងការប្តូរស្ថានភាព');
-    }
-  }
-
-  async function resolveAlert(alertId) {
-    try {
-      const res = await fetch('../api/resolve_alert.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ alert_id: Number(alertId) }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast('✅ បានដោះស្រាយ Alert រួចរាល់');
-        pollLive();
-      }
-    } catch (err) {
-      showToast('❌ មិនអាចដោះស្រាយ Alert បានទេ');
-    }
-  }
-
-  // Events
-  els.soundToggleBtn.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    if (soundEnabled) {
-      ensureAudioContext();
-      playAlertSound('order');
-      els.soundToggleBtn.textContent = '🔊 សំឡេង Alert: បានបើក';
-      els.soundToggleBtn.classList.remove('btn-accept');
-      els.soundToggleBtn.classList.add('btn-served');
-    } else {
-      els.soundToggleBtn.textContent = '🔇 ចុចដើម្បីបើកសំឡេង Alert';
-      els.soundToggleBtn.classList.remove('btn-served');
-      els.soundToggleBtn.classList.add('btn-accept');
+    const action = event.target.closest('[data-mutation]');
+    if (!action || action.disabled) return;
+    const data = action.dataset;
+    if (data.orderId) {
+      if (data.next === 'CANCELLED' && !await confirmCancellation()) return;
+      mutate(data.mutation,'update_order_status.php',{order_id:Number(data.orderId),status:data.next});
+    } else if (data.resolveAlert) {
+      mutate(data.mutation,'resolve_alert.php',{alert_id:Number(data.resolveAlert)});
+    } else if (data.tableId) {
+      mutate(data.mutation,'set_table_occupancy.php',{table_id:Number(data.tableId),occupied:data.occupied === 'true'});
     }
   });
-
-  els.testSoundBtn.addEventListener('click', () => {
-    const prev = soundEnabled;
-    soundEnabled = true;
-    ensureAudioContext();
-    playAlertSound('alert');
-    soundEnabled = prev;
-  });
-
-  els.filterTabs.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-filter]');
-    if (!btn) return;
-    activeFilter = btn.dataset.filter;
-    els.filterTabs.querySelectorAll('.cat-pill').forEach((p) => p.classList.remove('active'));
-    btn.classList.add('active');
-    renderOrders();
-  });
-
-  document.addEventListener('click', (e) => {
-    const orderBtn = e.target.closest('[data-order-id]');
-    if (orderBtn) {
-      updateOrderStatus(orderBtn.dataset.orderId, orderBtn.dataset.next);
-      return;
-    }
-    const resolveBtn = e.target.closest('[data-resolve-alert]');
-    if (resolveBtn) {
-      resolveAlert(resolveBtn.dataset.resolveAlert);
-    }
-  });
-
-  // Start Polling every 3 seconds
+  window.addEventListener('online',pollLive);
+  window.addEventListener('offline',() => setConnection('offline'));
+  setInterval(updateAllElapsed,1000);
   pollLive();
-  setInterval(pollLive, 3000);
 })();

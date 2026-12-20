@@ -12,6 +12,9 @@ USE `sauber_digital_menu`;
 -- 1. Admins Table
 CREATE TABLE IF NOT EXISTS `admins` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  session_version INT UNSIGNED NOT NULL DEFAULT 1,
+  change_required TINYINT(1) NOT NULL DEFAULT 0,
   `username` VARCHAR(60) NOT NULL UNIQUE,
   `password_hash` VARCHAR(255) NOT NULL,
   `full_name` VARCHAR(120) NOT NULL,
@@ -25,6 +28,10 @@ CREATE TABLE IF NOT EXISTS `dining_tables` (
   `table_code` VARCHAR(30) NOT NULL UNIQUE,
   `table_name` VARCHAR(80) NOT NULL,
   `seats` TINYINT UNSIGNED NOT NULL DEFAULT 4,
+  occupied_since TIMESTAMP NULL DEFAULT NULL,
+  qr_token CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  qr_session_version INT UNSIGNED NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_table_qr_token (qr_token),
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -34,7 +41,7 @@ CREATE TABLE IF NOT EXISTS `categories` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `name_km` VARCHAR(100) NOT NULL,
   `name_en` VARCHAR(100) NOT NULL,
-  `icon` VARCHAR(20) NOT NULL DEFAULT '🍽️',
+  `icon` VARCHAR(64) NOT NULL DEFAULT '🍽️',
   `sort_order` INT NOT NULL DEFAULT 0,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -51,10 +58,11 @@ CREATE TABLE IF NOT EXISTS `menu_items` (
   `image_url` VARCHAR(500) DEFAULT '',
   `is_available` TINYINT(1) NOT NULL DEFAULT 1,
   `is_popular` TINYINT(1) NOT NULL DEFAULT 0,
+  customization_json LONGTEXT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT `fk_menu_category`
+  CONSTRAINT `fk_menu_category_restrict`
     FOREIGN KEY (`category_id`) REFERENCES `categories`(`id`)
-    ON DELETE CASCADE
+    ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Orders
@@ -67,6 +75,12 @@ CREATE TABLE IF NOT EXISTS `orders` (
   `status` ENUM('PENDING', 'PREPARING', 'READY', 'SERVED', 'PAID', 'CANCELLED') NOT NULL DEFAULT 'PENDING',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `paid_at` TIMESTAMP NULL DEFAULT NULL,
+  `request_key` CHAR(32) NULL,
+  UNIQUE KEY `uq_orders_request_key` (`request_key`),
+  `request_hash` CHAR(64) NULL,
+  customer_ref CHAR(64) NULL,
+  INDEX idx_customer_table_history (customer_ref, table_code, created_at),
   INDEX `idx_orders_status` (`status`),
   INDEX `idx_orders_table` (`table_code`),
   INDEX `idx_orders_created` (`created_at`)
@@ -82,6 +96,7 @@ CREATE TABLE IF NOT EXISTS `order_items` (
   `unit_price` DECIMAL(10, 2) NOT NULL,
   `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
   `item_note` VARCHAR(255) DEFAULT '',
+  options_json LONGTEXT NULL,
   `subtotal` DECIMAL(10, 2) NOT NULL,
   CONSTRAINT `fk_order_items_order`
     FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`)
@@ -99,6 +114,47 @@ CREATE TABLE IF NOT EXISTS `service_alerts` (
   `resolved_at` TIMESTAMP NULL DEFAULT NULL,
   INDEX `idx_alerts_status` (`status`),
   INDEX `idx_alerts_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Cashier payments and paid order allocations
+CREATE TABLE IF NOT EXISTS payments (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  receipt_code VARCHAR(40) NOT NULL UNIQUE,
+  table_code VARCHAR(30) NOT NULL,
+  table_name VARCHAR(80) NOT NULL,
+  cashier_id INT UNSIGNED NOT NULL,
+  cashier_name VARCHAR(120) NOT NULL,
+  gross_cents BIGINT UNSIGNED NOT NULL,
+  discount_cents BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  net_cents BIGINT UNSIGNED NOT NULL,
+  discount_type ENUM('NONE','FIXED','PERCENT') NOT NULL DEFAULT 'NONE',
+  discount_value BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  exchange_rate INT UNSIGNED NOT NULL,
+  currency ENUM('USD','KHR') NOT NULL,
+  method ENUM('CASH','KHQR') NOT NULL,
+  due_minor BIGINT UNSIGNED NOT NULL,
+  received_minor BIGINT UNSIGNED NOT NULL,
+  change_minor BIGINT UNSIGNED NOT NULL,
+  transfer_ref VARCHAR(100) NULL UNIQUE,
+  request_key CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  request_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  paid_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_payments_paid_at (paid_at),
+  INDEX idx_payments_table (table_code, paid_at),
+  CONSTRAINT chk_payment_total CHECK (gross_cents = net_cents + discount_cents),
+  CONSTRAINT chk_payment_tender CHECK (received_minor = due_minor + change_minor)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+  payment_id INT UNSIGNED NOT NULL,
+  order_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  gross_cents BIGINT UNSIGNED NOT NULL,
+  discount_cents BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  net_cents BIGINT UNSIGNED NOT NULL,
+  CONSTRAINT fk_payment_orders_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_payment_orders_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT,
+  CONSTRAINT chk_payment_order_total CHECK (gross_cents = net_cents + discount_cents),
+  INDEX idx_payment_orders_payment (payment_id, order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================================
@@ -132,3 +188,24 @@ INSERT INTO `menu_items` (`category_id`, `name_km`, `name_en`, `description_km`,
 (3, 'បាយឆាគ្រឿងសមុទ្រ', 'Seafood Fried Rice', 'បាយឆាបង្គា និងមឹកស្រស់ រសជាតិឈ្ងុយឆ្ងាញ់', 'Jasmine fried rice with fresh shrimp, squid, and egg', 5.00, 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80', 1, 0),
 (4, 'នំក្រូសង់ ប៊័រស្រស់', 'French Butter Croissant', 'នំដុតថ្មីៗរៀងរាល់ព្រឹក ស្រួយខាងក្រៅ ទន់ខាងក្នុង', 'Flaky golden butter croissant baked fresh daily', 2.50, 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80', 1, 1),
 (4, 'នំខេក ឈីសដុត', 'Burnt Basque Cheesecake', 'នំឈីសទន់រលោង មិនផ្អែមពេក ស៊ីគ្នាជាមួយកាហ្វេ', 'Creamy caramelized Basque cheesecake slice', 3.75, 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=600&q=80', 1, 0);
+
+UPDATE menu_items SET customization_json = '{"enabled":true,"small_delta_cents":0,"large_delta_cents":0,"toppings":{"shot":0}}'
+WHERE customization_json IS NULL AND name_en IN ('Sauber Iced Latte','Iced Americano','Khmer Iced Coffee');
+UPDATE menu_items SET customization_json = '{"enabled":true,"small_delta_cents":0,"large_delta_cents":0,"toppings":{"pearls":0,"jelly":0}}'
+WHERE customization_json IS NULL AND name_en IN ('Uji Matcha Latte','Honey Lemon Iced Tea');
+UPDATE menu_items SET customization_json = '{}' WHERE customization_json IS NULL;
+
+CREATE TABLE IF NOT EXISTS system_settings (
+ id TINYINT UNSIGNED PRIMARY KEY,
+ shop_name VARCHAR(120) NOT NULL DEFAULT 'Sauber Cafe & Bistro',
+ phone VARCHAR(80) NOT NULL DEFAULT '',
+ address VARCHAR(255) NOT NULL DEFAULT '',
+ receipt_footer VARCHAR(200) NOT NULL DEFAULT 'សូមអរគុណ! Thank you!',
+ exchange_rate INT UNSIGNED NULL,
+ display_mode ENUM('default','light','dark') NOT NULL DEFAULT 'default',
+ theme_color CHAR(7) NULL,
+ logo_path VARCHAR(255) NULL,
+ logo_mime VARCHAR(20) NULL,
+ public_base_url VARCHAR(500) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO system_settings (id) VALUES (1);

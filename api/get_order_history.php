@@ -1,0 +1,52 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../config/menu_options.php';
+
+header('Cache-Control: no-store');
+$pdo = getDB();
+$tableCode = is_string($_GET['table'] ?? null) ? trim($_GET['table']) : '';
+$table = authorizedCustomerTable($pdo, $tableCode);
+if (!$table) denyCustomerTable();
+$ref = customerRef();
+$filter = [$ref, $table['table_code']];
+
+$pdo->beginTransaction();
+$history = $pdo->prepare(
+    "SELECT o.order_code,o.status,o.total_amount,o.created_at,o.paid_at,
+            CASE WHEN o.status='PAID' THEN COALESCE(po.net_cents/100,o.total_amount) ELSE NULL END AS paid_amount
+     FROM orders o LEFT JOIN payment_orders po ON po.order_id=o.id
+     WHERE o.customer_ref=? AND o.table_code=? AND
+       (o.created_at >= NOW() - INTERVAL 30 DAY OR o.paid_at >= NOW() - INTERVAL 30 DAY OR o.status IN ('PENDING','PREPARING','READY','SERVED'))
+     ORDER BY o.created_at DESC, o.id DESC LIMIT 100"
+);
+$history->execute($filter);
+$orders = $history->fetchAll();
+
+$bill = $pdo->prepare(
+    "SELECT o.order_code, i.item_name_km, i.item_name_en, i.quantity, i.unit_price,
+            i.subtotal, i.item_note, i.options_json
+     FROM orders o JOIN order_items i ON i.order_id=o.id
+     WHERE o.customer_ref=? AND o.table_code=? AND o.status IN ('PENDING','PREPARING','READY','SERVED')
+     ORDER BY o.id, i.id"
+);
+$bill->execute($filter);
+$items = $bill->fetchAll();
+foreach ($items as &$item) {
+    $item['options'] = orderOptionSnapshot($item['options_json']);
+    unset($item['options_json']);
+}
+unset($item);
+$amounts = $pdo->prepare(
+    "SELECT COALESCE(SUM(CASE WHEN o.status IN ('PENDING','PREPARING','READY','SERVED') THEN o.total_amount ELSE 0 END),0) AS unpaid,
+            COALESCE(SUM(CASE WHEN o.status='PAID' AND o.paid_at >= NOW()-INTERVAL 30 DAY THEN COALESCE(po.net_cents/100,o.total_amount) ELSE 0 END),0) AS paid
+     FROM orders o LEFT JOIN payment_orders po ON po.order_id=o.id WHERE o.customer_ref=? AND o.table_code=?"
+);
+$amounts->execute($filter);
+
+$totals = $amounts->fetch();
+$pdo->commit();
+
+jsonResponse(['success'=>true, 'table'=>$table, 'orders'=>$orders, 'bill_items'=>$items, 'totals'=>$totals]);

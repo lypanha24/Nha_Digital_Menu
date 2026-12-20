@@ -4,6 +4,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+/config/local.php
 
 # Local uploaded menu images (keep folder tracked)
 uploads/menu/*

@@ -1,145 +1,100 @@
 <?php
-/**
- * Sauber Digital Menu — Customer Mobile Menu Page
- * URL ពេលភ្ញៀវ Scan QR: index.php?table=T01
- */
-
 declare(strict_types=1);
-
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/helpers.php';
-
-$tableCode = trim((string)($_GET['table'] ?? 'T01'));
+require_once __DIR__ . '/config/customer_view.php';
+$tableCode = customerPageTable(true);
+customerRef();
+$showScanWelcome = ($_SESSION['customer_scan_welcome'] ?? null) === $tableCode;
+unset($_SESSION['customer_scan_welcome']);
 ?>
 <!DOCTYPE html>
 <html lang="km">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title><?= e(APP_NAME) ?> — Digital Menu</title>
-  <link rel="stylesheet" href="assets/css/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><?= e(shopName()) ?> — Digital Menu</title>
+  <?php customerAssets(); ?>
 </head>
-<body>
-
-  <!-- Top Bar -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-wrap">
-        <div class="brand-logo">S</div>
-        <div>
-          <div class="brand-title"><?= e(APP_NAME) ?></div>
-          <div class="table-pill" id="tableBadge">📍 តុ <?= e($tableCode) ?></div>
-        </div>
-      </div>
-
-      <div class="topbar-actions">
-        <button class="btn-icon" id="langToggle" type="button">EN</button>
-        <button class="btn-icon btn-bell" id="openServiceModal" type="button">
-          🔔 <span data-i18n="call_staff_short">ហៅបុគ្គលិក</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="app-container">
-    <!-- Search & Categories -->
-    <section class="controls-section">
-      <div class="search-box">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" placeholder="ស្វែងរកមុខម្ហូប ឬភេសជ្ជៈ...">
-      </div>
-      <div class="category-strip" id="categoryStrip">
-        <!-- Categories injected by JS -->
-      </div>
-    </section>
-
-    <!-- Menu Grid -->
-    <section class="menu-grid" id="menuGrid">
-      <p style="padding: 20px; color: var(--muted);">កំពុងទាញទិន្នន័យ Menu...</p>
-    </section>
-  </main>
-
-  <!-- Floating Bottom Cart Bar -->
-  <div class="cart-bar hidden" id="cartBar">
-    <div class="cart-bar-left">
-      <div class="cart-count-badge" id="cartCount">0</div>
-      <div>
-        <div style="font-size:12px; opacity:0.8;" data-i18n="your_order">ការកុម្ម៉ង់របស់អ្នក</div>
-        <div style="font-size:16px; font-weight:800;" id="cartTotal">$0.00</div>
-      </div>
-    </div>
-    <div class="cart-bar-cta">
-      <span data-i18n="view_cart">មើលកន្ត្រក</span> →
+<body class="customer-app customer-menu-page">
+<?php if ($showScanWelcome): ?>
+  <div class="customer-scan-intro" aria-hidden="true">
+    <div class="scan-intro-brand">
+      <div class="scan-intro-orbit"><img src="<?= e(brandIconUrl()) ?>" alt="" width="88" height="88"></div>
+      <strong><?= e(shopName()) ?></strong>
     </div>
   </div>
+<?php endif; ?>
+<?php customerHeader($tableCode); ?>
+<main class="customer-main">
+  <div class="customer-heading">
+    <h1 data-i18n="menu_title">ម៉ឺនុយ</h1>
+    <span class="menu-context" id="menuContext" data-i18n="loading">កំពុងទាញទិន្នន័យ...</span>
+  </div>
+  <section class="featured-item" id="featured" hidden aria-label="Popular menu item"></section>
+  <div class="customer-controls">
+    <div class="customer-search">
+      <span aria-hidden="true" class="customer-search-icon" data-ui-icon="search"></span>
+      <input type="search" id="searchInput" data-i18n-placeholder="search_placeholder" placeholder="ស្វែងរក..." aria-label="Search menu" autocomplete="off">
+    </div>
+    <div class="customer-categories" id="categoryStrip" aria-label="Categories"></div>
+  </div>
+  <div class="customer-section-title">
+    <h2 id="categoryTitle" data-i18n="all">ទាំងអស់</h2><span id="itemCount"></span>
+  </div>
+  <section class="customer-menu-grid" id="menuGrid" aria-live="polite">
+    <p class="customer-empty" data-i18n="loading">កំពុងទាញទិន្នន័យ...</p>
+  </section>
+</main>
 
-  <!-- Cart Drawer Modal -->
-  <div class="modal-backdrop" id="cartModal">
-    <div class="modal-sheet">
-      <div class="sheet-header">
-        <h3 class="sheet-title" data-i18n="cart_title">🛒 កន្ត្រកទំនិញរបស់អ្នក</h3>
-        <button class="btn-close" data-close="cartModal" type="button">✕</button>
-      </div>
+<button class="customer-cart-bar" data-ui-icon="shopping-cart" id="cartBar" hidden type="button">
+  <span><span class="cart-count-badge" id="cartCount">0</span> <span data-i18n="view_cart">មើលកន្ត្រក</span></span>
+  <strong id="cartTotal">$0.00</strong>
+</button>
 
-      <div id="cartItemsList"></div>
+<dialog class="customer-sheet" id="productModal" aria-labelledby="productTitle">
+  <div class="customer-sheet-header">
+    <h2 id="productTitle" data-i18n="item_details">ព័ត៌មានមុខទំនិញ</h2>
+    <button data-ui-icon="x" class="customer-close" type="button" data-close="productModal" aria-label="Close"></button>
+  </div>
+  <div class="customer-sheet-body" id="productContent"></div>
+  <div class="customer-sheet-footer product-footer">
+    <div class="customer-stepper">
+      <button type="button" data-ui-icon="minus" id="productMinus" aria-label="Decrease quantity"></button><strong id="productQuantity">1</strong><button type="button" data-ui-icon="plus" id="productPlus" aria-label="Increase quantity"></button>
+    </div>
+    <button class="customer-primary" data-ui-icon="shopping-cart" id="productAddBtn" type="button"><span data-i18n="add_cart">បន្ថែមក្នុងកន្ត្រក</span><strong id="productTotal">$0.00</strong></button>
+  </div>
+</dialog>
 
-      <div style="margin-top: 14px;">
-        <label style="font-size: 13px; font-weight: 600; color: var(--ink-soft);" data-i18n="order_note_label">
-          កំណត់ចំណាំបន្ថែម (ឧ. ស្ករតិច, ទឹកកកតិច, មិនដាក់ម្ទេស)
-        </label>
-        <textarea id="orderNote" class="note-input" rows="2" placeholder="សរសេរការបញ្ជាក់បន្ថែមនៅទីនេះ..."></textarea>
-      </div>
+<dialog class="customer-sheet" id="cartModal" aria-labelledby="cartTitle">
+  <div class="customer-sheet-header"><h2 id="cartTitle" data-i18n="cart_title">កន្ត្រកទំនិញ</h2><button data-ui-icon="x" class="customer-close" data-close="cartModal" type="button" aria-label="Close"></button></div>
+  <div class="customer-sheet-body">
+    <div id="cartItemsList"></div>
+    <label class="customer-field" for="orderNote"><span data-i18n="order_note_label">កំណត់ចំណាំ Order</span>
+      <textarea id="orderNote" rows="2" maxlength="500" data-i18n-placeholder="order_note_placeholder" placeholder="កំណត់ចំណាំបន្ថែម..."></textarea>
+    </label>
+  </div>
+  <div class="customer-sheet-footer cart-footer">
+    <div class="customer-total-line"><span data-i18n="total">សរុប</span><strong id="cartModalTotal">$0.00</strong></div>
+    <button class="customer-primary" data-ui-icon="check" id="submitOrderBtn" type="button" data-i18n="confirm_order">បញ្ជាក់ការកម្ម៉ង់</button>
+  </div>
+</dialog>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; margin: 18px 0 14px; font-size:18px; font-weight:800;">
-        <span data-i18n="total">សរុប</span>
-        <span id="cartModalTotal" style="color: var(--accent-dark);">$0.00</span>
-      </div>
-
-      <button class="btn-primary" id="submitOrderBtn" type="button" data-i18n="confirm_order">
-        បញ្ជាក់ការកុម្ម៉ង់ (Send Order)
-      </button>
+<dialog class="customer-sheet" id="serviceModal" aria-labelledby="serviceTitle">
+  <div class="customer-sheet-header"><h2 id="serviceTitle" data-i18n="service_title">ហៅសេវាកម្ម</h2><button data-ui-icon="x" class="customer-close" data-close="serviceModal" type="button" aria-label="Close"></button></div>
+  <div class="customer-sheet-body">
+    <label class="customer-field" for="serviceCustomMsg"><span data-i18n="service_note">សារបន្ថែម</span>
+      <input type="text" id="serviceCustomMsg" maxlength="250" data-i18n-placeholder="optional_note" placeholder="ស្រេចចិត្ត...">
+    </label>
+    <div class="customer-service-grid">
+      <button type="button" data-alert="CALL_STAFF"><span aria-hidden="true" data-ui-icon="concierge-bell"></span><strong data-i18n="opt_call_staff">ហៅបុគ្គលិក</strong></button>
+      <button type="button" data-alert="REQUEST_BILL"><span aria-hidden="true" data-ui-icon="receipt-text"></span><strong data-i18n="opt_request_bill">សុំគិតលុយ</strong></button>
+      <button type="button" data-alert="WATER"><span aria-hidden="true" data-ui-icon="droplet"></span><strong data-i18n="opt_water">សុំទឹក</strong></button>
+      <button type="button" data-alert="OTHER"><span aria-hidden="true" data-ui-icon="message-circle"></span><strong data-i18n="opt_other">សំណើផ្សេងៗ</strong></button>
     </div>
   </div>
-
-  <!-- Call Service Modal -->
-  <div class="modal-backdrop" id="serviceModal">
-    <div class="modal-sheet">
-      <div class="sheet-header">
-        <h3 class="sheet-title" data-i18n="service_modal_title">🔔 ជូនដំណឹងទៅបុគ្គលិក (Service)</h3>
-        <button class="btn-close" data-close="serviceModal" type="button">✕</button>
-      </div>
-
-      <div class="service-quick-grid">
-        <button class="service-option-btn" data-alert="CALL_STAFF" type="button">
-          <span class="emoji">🙋‍♂️</span>
-          <span data-i18n="opt_call_staff">ហៅបុគ្គលិក</span>
-        </button>
-        <button class="service-option-btn" data-alert="REQUEST_BILL" type="button">
-          <span class="emoji">🧾</span>
-          <span data-i18n="opt_request_bill">សុំគិតលុយ</span>
-        </button>
-        <button class="service-option-btn" data-alert="WATER" type="button">
-          <span class="emoji">🥤</span>
-          <span data-i18n="opt_water">សុំទឹកផឹកបន្ថែម</span>
-        </button>
-        <button class="service-option-btn" data-alert="OTHER" type="button">
-          <span class="emoji">💬</span>
-          <span data-i18n="opt_other">សំណើផ្សេងៗ</span>
-        </button>
-      </div>
-
-      <input type="text" id="serviceCustomMsg" class="note-input" placeholder="សារបន្ថែម (ស្រេចចិត្ត)...">
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-
-  <script>
-    window.SAUBER_CONFIG = {
-      tableCode: <?= json_encode($tableCode, JSON_UNESCAPED_UNICODE) ?>,
-      currency: <?= json_encode(APP_CURRENCY) ?>
-    };
-  </script>
-  <script src="assets/js/customer.js"></script>
+</dialog>
+<div class="customer-toast" id="toast" role="status" hidden></div>
+<?php customerNav($tableCode, 'menu'); customerScripts($tableCode, 'menu'); ?>
 </body>
 </html>

@@ -1,0 +1,85 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase "/Degital Menu/"
+
+# Clean browser URLs; preserve posted form data and legacy API paths.
+RewriteRule ^$ menu [R=302,L]
+RewriteRule ^(admin|service|cashier)/$ $1/dashboard [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^index\.php$ menu [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^history\.php$ history [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^order_status\.php$ order [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/index\.php$ admin/dashboard [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/login\.php$ admin/login [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/logout\.php$ admin/logout [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/menu\.php$ admin/menu [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/categories\.php$ admin/categories [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/tables_qr\.php$ admin/tables-qr [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/users\.php$ admin/users [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/password\.php$ admin/password [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/settings\.php$ admin/settings [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/backup\.php$ admin/backup [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/sales\.php$ admin/sales [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^service/index\.php$ service/dashboard [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^service/kitchen\.php$ service/kitchen [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^service/ticket\.php$ service/ticket [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^cashier/index\.php$ cashier/dashboard [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^cashier/receipt\.php$ cashier/receipt [R=302,L]
+
+# Route only known public pages. Never rewrite config or database files.
+RewriteRule ^menu$ index.php [L]
+RewriteRule ^history$ history.php [L]
+RewriteRule ^order$ order_status.php [L]
+RewriteRule ^admin/dashboard$ admin/index.php [L]
+RewriteRule ^admin/login$ admin/login.php [L]
+RewriteRule ^admin/logout$ admin/logout.php [L]
+RewriteRule ^admin/menu$ admin/menu.php [L]
+RewriteRule ^admin/categories$ admin/categories.php [L]
+RewriteRule ^admin/tables-qr$ admin/tables_qr.php [L]
+RewriteRule ^admin/users$ admin/users.php [L]
+RewriteRule ^admin/password$ admin/password.php [L]
+RewriteRule ^admin/settings$ admin/settings.php [L]
+RewriteRule ^admin/backup$ admin/backup.php [L]
+RewriteRule ^admin/sales$ admin/sales.php [L]
+RewriteRule ^service/dashboard$ service/index.php [L]
+RewriteRule ^service/kitchen$ service/kitchen.php [L]
+RewriteRule ^service/ticket$ service/ticket.php [L]
+RewriteRule ^cashier/dashboard$ cashier/index.php [L]
+RewriteRule ^cashier/receipt$ cashier/receipt.php [L]

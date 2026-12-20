@@ -1,106 +1,172 @@
 <?php
 declare(strict_types=1);
+require __DIR__ . '/_manage.php';
 
-require_once __DIR__ . '/../config/db.php';
-require_once __DIR__ . '/../config/helpers.php';
-requireAdminAuth();
+manage('categories', function (string $action, int $id, array $row) {
 
-$pdo = getDB();
-$flash = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-    if ($action === 'add_category') {
-        $nameKm = trim((string)($_POST['name_km'] ?? ''));
-        $nameEn = trim((string)($_POST['name_en'] ?? ''));
-        $icon = trim((string)($_POST['icon'] ?? '🍽️')) ?: '🍽️';
-        $sortOrder = (int)($_POST['sort_order'] ?? 0);
-
-        if ($nameKm !== '') {
-            $stmt = $pdo->prepare('INSERT INTO categories (name_km, name_en, icon, sort_order) VALUES (?, ?, ?, ?)');
-            $stmt->execute([$nameKm, $nameEn ?: $nameKm, $icon, $sortOrder]);
-            $flash = '✅ បានបន្ថែមប្រភេទថ្មីរួចរាល់!';
-        }
-    } elseif ($action === 'delete_category') {
-        $id = (int)($_POST['id'] ?? 0);
-        $pdo->prepare('DELETE FROM categories WHERE id = ?')->execute([$id]);
-        $flash = '🗑️ បានលុបប្រភេទរួចរាល់!';
+    if ($id && $action === 'delete_category') {
+        $stmt = queryAdmin('DELETE FROM categories WHERE id=? AND NOT EXISTS (SELECT 1 FROM menu_items WHERE category_id=?)', [$id, $id]);
+        if (!$stmt->rowCount()) throw new DomainException(staffT('មិនអាចលុបប្រភេទដែលមានមុខទំនិញបានទេ។'));
+        return;
     }
-}
+    if ($action !== 'add_category') throw new DomainException(staffT('សកម្មភាពមិនត្រឹមត្រូវ។'));
+    $name = field('name_km', 100, true);
+    $data = [$name, field('name_en', 100) ?: $name, categoryIconName(field('icon', 64)), numberField('sort_order', -2147483648, 2147483647), numberField('is_active', 0, 1)];
+    if ($id) {
+        queryAdmin('UPDATE categories SET name_km=?, name_en=?, icon=?, sort_order=?, is_active=? WHERE id=?', [...$data, $id]);
+    } else {
+        queryAdmin('INSERT INTO categories (name_km,name_en,icon,sort_order,is_active) VALUES (?,?,?,?,?)', $data);
+    }
+});
 
-$categories = $pdo->query('SELECT * FROM categories ORDER BY sort_order ASC, id ASC')->fetchAll();
+$categories = $pdo->query('SELECT c.*, (SELECT COUNT(*) FROM menu_items m WHERE m.category_id = c.id) AS item_count FROM categories c ORDER BY c.sort_order ASC, c.id ASC')->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="km">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ប្រភេទមុខទំនិញ — <?= e(APP_NAME) ?></title>
-  <link rel="stylesheet" href="../assets/css/style.css">
+  <title><?= e(staffT("ប្រភេទមុខទំនិញ —")) ?> <?= e(shopName()) ?></title>
+  <?php include __DIR__ . '/_styles.php'; ?>
+  <script src="../assets/js/category-icon-picker.js?v=<?= filemtime(dirname(__DIR__).'/assets/js/category-icon-picker.js') ?>" defer></script>
 </head>
-<body>
-  <div class="admin-layout">
+<body class="admin-app">
+  <?php include __DIR__ . "/_toolbar.php"; ?>
+<div class="admin-layout">
     <?php include __DIR__ . '/_sidebar.php'; ?>
 
     <main class="admin-content">
-      <h1 style="font-size:22px; font-weight:800; margin-bottom:16px;">📂 គ្រប់គ្រងប្រភេទមុខទំនិញ</h1>
+
+      <h1 style="font-size:22px; font-weight:800; margin-bottom:16px;" data-ui-icon="folder-tree"><?= e(staffT("គ្រប់គ្រងប្រភេទមុខទំនិញ")) ?></h1>
 
       <?php if ($flash !== ''): ?>
-        <div style="background:var(--success-soft); color:var(--success); padding:11px 14px; border-radius:12px; margin-bottom:16px; font-weight:600;">
+        <div class="alert no-print <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status">
           <?= e($flash) ?>
         </div>
       <?php endif; ?>
 
-      <div class="panel-card">
-        <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
-          <input type="hidden" name="action" value="add_category">
-          <div>
-            <label style="font-size:12.5px; font-weight:600;">ឈ្មោះខ្មែរ *</label>
-            <input type="text" name="name_km" class="note-input" required placeholder="ឧ. ភេសជ្ជៈពិសេស">
-          </div>
-          <div>
-            <label style="font-size:12.5px; font-weight:600;">ឈ្មោះអង់គ្លេស</label>
-            <input type="text" name="name_en" class="note-input" placeholder="Special Drinks">
-          </div>
-          <div>
-            <label style="font-size:12.5px; font-weight:600;">Icon (Emoji)</label>
-            <input type="text" name="icon" class="note-input" value="🍹">
-          </div>
-          <div>
-            <label style="font-size:12.5px; font-weight:600;">លេខរៀង</label>
-            <input type="number" name="sort_order" class="note-input" value="1">
-          </div>
-          <div>
-            <button type="submit" class="btn-primary" style="padding:11px 16px;">➕ បន្ថែម</button>
-          </div>
-        </form>
-      </div>
+      <div class="admin-toolbar no-print">
+          <a class="btn btn-primary modal-add" href="categories?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បន្ថែមប្រភេទ")) ?></a>
+        </div>
+        <dialog class="admin-modal " id="admin-editor" aria-labelledby="editor-title"
+          data-auto-open="<?= ($_SERVER['REQUEST_METHOD'] === 'GET' && ($editing || isset($_GET['new']))) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_category') ? '1' : '0' ?>"
+          data-reset-url="categories" data-editing="<?= $editing || $_SERVER['REQUEST_METHOD'] === 'POST' ? '1' : '0' ?>">
+          <header class="admin-modal-header">
+            <h2 id="editor-title" tabindex="-1" autofocus><?= $editing ? staffT('កែប្រែប្រភេទ') : staffT('បន្ថែមប្រភេទ') ?></h2>
+            <button type="button" class="btn-close modal-close" data-modal-close aria-label="<?= e(staffT("បិទ")) ?>" data-ui-icon="x"></button>
+          </header>
+          <div class="admin-modal-body">
+            <?php if ($flash && $_SERVER['REQUEST_METHOD'] === 'POST'): ?>
+              <p class="modal-error" data-modal-inline-error role="alert"><?= e($flash) ?></p>
+            <?php endif; ?>
 
-      <div class="panel-card">
-        <table class="data-table">
+            <form class="admin-modal-form" method="POST">
+          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+          <input type="hidden" name="action" value="add_category">
+          <input type="hidden" name="id" value="<?= valueOf('id','0') ?>">
+          <div>
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("ឈ្មោះខ្មែរ *")) ?></label>
+            <input type="text" name="name_km" value="<?= valueOf('name_km', '') ?>" class="note-input" required placeholder="<?= e(staffT("ឧ. ភេសជ្ជៈពិសេស")) ?>">
+          </div>
+          <div>
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("ឈ្មោះអង់គ្លេស")) ?></label>
+            <input type="text" name="name_en" value="<?= valueOf('name_en', '') ?>" class="note-input" placeholder="Special Drinks">
+          </div>
+          <?php $selectedIcon = categoryIconName(html_entity_decode(valueOf('icon','cup-soda'), ENT_QUOTES, 'UTF-8')); ?>
+          <div class="category-icon-picker" data-icon-picker>
+            <label for="category-icon-trigger"><?= e(staffL('រូបតំណាង', 'Category icon')) ?></label>
+            <input type="hidden" id="category-icon-value" name="icon" value="<?= e($selectedIcon) ?>">
+            <button type="button" id="category-icon-trigger" class="icon-picker-preview" data-icon-picker-toggle aria-expanded="false" aria-controls="category-icon-panel">
+              <span class="icon-picker-preview-icon" data-icon-preview><?= categoryIconSvg($selectedIcon) ?></span>
+              <span class="icon-picker-preview-text"><strong data-icon-preview-label><?= e(categoryIconLabel($selectedIcon)) ?></strong><small data-icon-preview-name><?= e($selectedIcon) ?></small></span>
+              <span class="icon-picker-choose"><?= e(staffL('ជ្រើស Icon', 'Choose icon')) ?><span data-ui-icon="chevron-right" aria-hidden="true"></span></span>
+            </button>
+            <section class="icon-picker-panel" id="category-icon-panel" hidden>
+              <div class="icon-picker-search">
+                <span data-ui-icon="search" aria-hidden="true"></span>
+                <input type="search" id="category-icon-search" data-icon-search placeholder="<?= e(staffL('ស្វែងរក Icon...', 'Search Lucide icons...')) ?>" aria-label="<?= e(staffL('ស្វែងរក Icon', 'Search icons')) ?>" autocomplete="off">
+                <button type="button" class="icon-picker-clear" data-icon-search-clear data-ui-icon="x" aria-label="<?= e(staffL('សម្អាតការស្វែងរក', 'Clear search')) ?>" hidden></button>
+              </div>
+              <div class="icon-picker-groups">
+                <label for="category-icon-group"><?= e(staffL('ក្រុម Icon', 'Icon group')) ?></label>
+                <select id="category-icon-group" data-icon-group class="form-select" aria-label="<?= e(staffL('ក្រុម Icon', 'Icon group')) ?>">
+                  <option value="all"><?= e(staffL('ក្រុមទាំងអស់', 'All groups')) ?> (<?= count(categoryIconCatalog()['icons']) ?>)</option>
+                  <?php foreach (categoryIconCatalog()['groups'] as $group => $metadata): ?>
+                    <option value="<?= e($group) ?>"><?= e(staffL($metadata['khmer'], $metadata['title'])) ?> (<?= (int)$metadata['count'] ?>)</option>
+                  <?php endforeach; ?>
+                </select>
+                <div class="icon-picker-quick-groups" role="group" aria-label="<?= e(staffL('ក្រុមពេញនិយម', 'Popular groups')) ?>">
+                  <button type="button" data-icon-quick-group="all" aria-pressed="true"><?= e(staffL('ទាំងអស់','All')) ?></button>
+                  <button type="button" data-icon-quick-group="food-beverage" aria-pressed="false" data-ui-icon="utensils"><?= e(staffL('អាហារ និងភេសជ្ជៈ','Food & drinks')) ?></button>
+                  <button type="button" data-icon-quick-group="shopping" aria-pressed="false" data-ui-icon="shopping-cart"><?= e(staffL('ការទិញទំនិញ','Shopping')) ?></button>
+                  <button type="button" data-icon-quick-group="nature" aria-pressed="false"><?= e(staffL('ធម្មជាតិ','Nature')) ?></button>
+                </div>
+              </div>
+              <div class="icon-picker-count" role="status" aria-live="polite"><span data-icon-count>0</span> <?= e(staffL('រូបតំណាង', 'icons')) ?><span class="icon-picker-status" data-icon-status></span></div>
+              <div class="icon-picker-results" data-icon-results>
+                <div class="icon-picker-grid" data-icon-grid></div>
+                <button type="button" class="icon-picker-more btn btn-outline-secondary" data-icon-more hidden><?= e(staffL('បង្ហាញបន្ថែម', 'Load more')) ?></button>
+              </div>
+              <p class="icon-picker-empty" data-icon-empty hidden><?= e(staffL('រកមិនឃើញ Icon ទេ។ សូមសាកពាក្យផ្សេង។', 'No icons found. Try another search.')) ?></p>
+            </section>
+          </div>
+          <div>
+            <label style="font-size:12.5px; font-weight:600;"><?= e(staffT("លេខរៀង")) ?></label>
+            <input type="number" name="sort_order" value="<?= valueOf('sort_order', '1') ?>" class="note-input">
+          </div>
+          <label><?= e(staffT("ស្ថានភាព")) ?>
+            <select class="note-input form-select" name="is_active">
+              <option value="1"><?= e(staffT("បង្ហាញ")) ?></option>
+              <option value="0" <?= valueOf('is_active','1') === '0' ? 'selected' : '' ?>><?= e(staffT("លាក់")) ?></option>
+            </select>
+          </label>
+          <div class="admin-modal-footer"><button type="button" class="btn btn-outline-secondary modal-secondary" data-modal-close data-ui-icon="x"><?= e(staffT("បោះបង់")) ?></button><button type="submit" class="btn btn-primary" style="padding:11px 16px;" data-ui-icon="save"><?= $editing ? staffT('រក្សាទុក') : staffT('បន្ថែម') ?></button></div>
+        </form>
+          </div>
+        </dialog>
+
+      <div class="panel-card detail-list-panel">
+        <table class="table align-middle data-table detail-table category-detail-table">
           <thead>
             <tr>
               <th>Icon</th>
-              <th>ឈ្មោះខ្មែរ</th>
-              <th>ឈ្មោះអង់គ្លេស</th>
-              <th>លេខរៀង</th>
-              <th>សកម្មភាព</th>
+              <th><?= e(staffT("ឈ្មោះខ្មែរ")) ?></th>
+              <th><?= e(staffT("ឈ្មោះអង់គ្លេស")) ?></th>
+              <th><?= e(staffT("លេខរៀង")) ?></th>
+              <th><?= e(staffT("សកម្មភាព")) ?></th>
+                <th class="row-chevron" aria-label="<?= e(staffT("ព័ត៌មានលម្អិត")) ?>"></th>
             </tr>
           </thead>
           <tbody>
-            <?php foreach ($categories as $cat): ?>
-              <tr>
-                <td style="font-size:20px;"><?= e($cat['icon']) ?></td>
-                <td><strong><?= e($cat['name_km']) ?></strong></td>
-                <td><?= e($cat['name_en']) ?></td>
-                <td><?= (int)$cat['sort_order'] ?></td>
-                <td>
-                  <form method="POST" onsubmit="return confirm('លុបប្រភេទនេះ? (មុខទំនិញក្នុងប្រភេទនេះក៏នឹងត្រូវលុបដែរ)');">
+            <?php foreach ($categories as $cat):
+                $detail = [
+                    'heading' => staffT('ព័ត៌មានប្រភេទ'),
+                    'title' => $cat['name_km'],
+                    'subtitle' => $cat['name_en'],
+                    'icon' => categoryIconName($cat['icon']),
+                    'badge' => $cat['is_active'] ? staffT('កំពុងបង្ហាញ') : staffT('បានលាក់'),
+                    'tone' => $cat['is_active'] ? 'success' : 'neutral',
+                    'fields' => [
+                        [staffT('លេខរៀង'), (int)$cat['sort_order']],
+                        [staffT('ចំនួនមុខទំនិញ'), (int)$cat['item_count']],
+                    ],
+                ];
+            ?>
+              <tr class="detail-row" data-row-detail="<?= e(json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>">
+                <td class="row-image"><?= categoryIconSvg($cat['icon']) ?></td>
+                <td class="row-primary"><strong><?= e($cat['name_km']) ?> <?= $cat['is_active'] ? '' : staffT('(លាក់)') ?></strong></td>
+                <td class="row-secondary"><?= e($cat['name_en']) ?></td>
+                <td class="row-meta"><?= (int)$cat['sort_order'] ?></td>
+                <td class="row-actions">
+                  <a class="edit-link" href="?edit=<?= (int)$cat['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
+              <form method="POST" data-confirm="<?= e(staffT("លុបប្រភេទនេះ?")) ?>">
+          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                     <input type="hidden" name="action" value="delete_category">
                     <input type="hidden" name="id" value="<?= (int)$cat['id'] ?>">
-                    <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; color:var(--danger);">លុប</button>
+                    <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; color:var(--danger);" data-ui-icon="trash-2"><?= e(staffT("លុប")) ?></button>
                   </form>
                 </td>
+                <td class="row-chevron"><button type="button" class="detail-trigger" data-row-open aria-label="<?= e(staffT("មើលព័ត៌មានលម្អិត")) ?>" data-ui-icon="chevron-right"></button></td>
               </tr>
             <?php endforeach; ?>
           </tbody>

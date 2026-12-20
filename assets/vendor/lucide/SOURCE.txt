@@ -1,0 +1,2 @@
+Existing workspace icons: Lucide 0.468.0.
+Category catalog: Lucide 1.94.0, https://github.com/lucide-icons/lucide/tree/1.94.0, official icon SVGs and category metadata.
