@@ -21,11 +21,11 @@ $newStatus = is_string($input['status'] ?? null) ? strtoupper(trim($input['statu
 
 $allowedStatuses = ['PENDING', 'PREPARING', 'READY', 'SERVED', 'PAID', 'CANCELLED'];
 if ($orderId <= 0 || !in_array($newStatus, $allowedStatuses, true)) {
-    jsonResponse(['success' => false, 'message' => 'ទិន្នន័យមិនត្រឹមត្រូវ'], 400);
+    jsonResponse(['success' => false, 'message' => staffT('ទិន្នន័យមិនត្រឹមត្រូវ')], 400);
 }
 
 $pdo = getDB();
-if ($newStatus === 'PAID') jsonResponse(['success'=>false,'message'=>'សូមប្រើ Cashier ដើម្បីទូទាត់វិក្កយបត្រ។'],409);
+if ($newStatus === 'PAID') jsonResponse(['success'=>false,'message'=>staffT('សូមប្រើ Cashier ដើម្បីទូទាត់វិក្កយបត្រ។')],409);
 $previous = ['PREPARING'=>'PENDING','READY'=>'PREPARING','SERVED'=>'READY','CANCELLED'=>'PENDING'];
 if (!isset($previous[$newStatus])) jsonResponse(['success' => false, 'message' => 'Invalid status transition'], 409);
 $stmt = $pdo->prepare("UPDATE orders SET status = ? WHERE id = ? AND status = ?");
@@ -40,5 +40,5 @@ if ($stmt->rowCount() === 0) {
 
 jsonResponse([
     'success' => true,
-    'message' => 'បានប្តូរស្ថានភាព Order ទៅជា ' . $newStatus,
+    'message' => staffT('បានប្តូរស្ថានភាព Order ទៅជា ') . $newStatus,
 ]);

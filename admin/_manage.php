@@ -16,7 +16,7 @@ function field(string $name, int $limit, bool $required = false): string
 {
     $value = $_POST[$name] ?? '';
     if (!is_string($value) || mb_strlen(trim($value)) > $limit || ($required && trim($value) === '')) {
-        throw new DomainException('សូមពិនិត្យទិន្នន័យដែលបានបញ្ចូល។');
+        throw new DomainException(staffT('សូមពិនិត្យទិន្នន័យដែលបានបញ្ចូល។'));
     }
     return trim($value);
 }
@@ -26,7 +26,7 @@ function numberField(string $name, int $min, int $max): int
     $value = filter_var($_POST[$name] ?? null, FILTER_VALIDATE_INT, [
         'options' => ['min_range' => $min, 'max_range' => $max]
     ]);
-    if ($value === false) throw new DomainException('ចំនួនមិនត្រឹមត្រូវ។');
+    if ($value === false) throw new DomainException(staffT('ចំនួនមិនត្រឹមត្រូវ។'));
     return $value;
 }
 
@@ -57,7 +57,7 @@ function manage(string $table, callable $save): void
             if ($table === 'admins') {
                 // Lock all owners in the same order to serialize concurrent role changes.
                 $owners = queryAdmin("SELECT id FROM admins WHERE role='owner' AND is_active=1 ORDER BY id FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
-                if (!in_array($_SESSION['admin_id'], $owners)) throw new DomainException('សិទ្ធិបានផ្លាស់ប្ដូរ។');
+                if (!in_array($_SESSION['admin_id'], $owners)) throw new DomainException(staffT('សិទ្ធិបានផ្លាស់ប្ដូរ។'));
             }
         }
         if ($editing) {
@@ -73,7 +73,7 @@ function manage(string $table, callable $save): void
         $action = field('action', 32, true);
         $save($action, $id, $record);
         $pdo->commit();
-        $_SESSION['notice'] = 'បានរក្សាទុកដោយជោគជ័យ។';
+        $_SESSION['notice'] = staffT('បានរក្សាទុកដោយជោគជ័យ។');
         header('Location: ' . str_replace('_', '-', pathinfo($_SERVER['SCRIPT_NAME'], PATHINFO_FILENAME)), true, 303);
         exit;
     } catch (Throwable $error) {

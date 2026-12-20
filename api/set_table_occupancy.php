@@ -22,13 +22,13 @@ try {
     $table = $stmt->fetch();
     if (!$table) {
         $pdo->rollBack();
-        jsonResponse(['success'=>false,'message'=>'រកមិនឃើញតុ'], 404);
+        jsonResponse(['success'=>false,'message'=>staffT('រកមិនឃើញតុ')], 404);
     }
 
     if ($occupied) {
         if (!(int)$table['is_active']) {
             $pdo->rollBack();
-            jsonResponse(['success'=>false,'message'=>'តុនេះត្រូវបានបិទ'], 409);
+            jsonResponse(['success'=>false,'message'=>staffT('តុនេះត្រូវបានបិទ')], 409);
         }
         $stmt = $pdo->prepare('UPDATE dining_tables SET occupied_since=COALESCE(occupied_since,NOW()) WHERE id=?');
         $stmt->execute([$id]);
@@ -38,15 +38,15 @@ try {
         $check->execute([$table['table_code'], $table['table_code']]);
         if ((int)$check->fetchColumn()) {
             $pdo->rollBack();
-            jsonResponse(['success'=>false,'message'=>'សូមបញ្ចប់ Order និងសំណើសេវាកម្មមុនសម្គាល់តុទំនេរ។'], 409);
+            jsonResponse(['success'=>false,'message'=>staffT('សូមបញ្ចប់ Order និងសំណើសេវាកម្មមុនសម្គាល់តុទំនេរ។')], 409);
         }
         $stmt = $pdo->prepare('UPDATE dining_tables SET qr_session_version=qr_session_version+IF(occupied_since IS NOT NULL,1,0), occupied_since=NULL WHERE id=?');
         $stmt->execute([$id]);
     }
     $pdo->commit();
-    jsonResponse(['success'=>true,'message'=>$occupied ? 'បានសម្គាល់តុកំពុងប្រើប្រាស់' : 'បានសម្គាល់តុទំនេរ']);
+    jsonResponse(['success'=>true,'message'=>$occupied ? staffT('បានសម្គាល់តុកំពុងប្រើប្រាស់') : staffT('បានសម្គាល់តុទំនេរ')]);
 } catch (Throwable $error) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log($error->getMessage());
-    jsonResponse(['success'=>false,'message'=>'មិនអាចរក្សាទុកស្ថានភាពតុបាន'], 500);
+    jsonResponse(['success'=>false,'message'=>staffT('មិនអាចរក្សាទុកស្ថានភាពតុបាន')], 500);
 }

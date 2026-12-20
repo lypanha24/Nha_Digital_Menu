@@ -16,8 +16,16 @@ function shopName(): string
     return systemSettings()['shop_name'];
 }
 
+function shopExchangeRate(?PDO $pdo = null): int
+{
+    $configured = (int)(systemSettings()['exchange_rate'] ?? 0);
+    if ($configured > 0) return $configured;
+    $last = (int)(($pdo ?? getDB())->query('SELECT exchange_rate FROM payments ORDER BY id DESC LIMIT 1')->fetchColumn() ?: 0);
+    return $last > 0 ? $last : 4000;
+}
 
-function shopThemeAssets(string $prefix = '', bool $customer = false): void
+
+function shopThemeAssets(string $prefix = '', bool $customer = false, bool $defaultDark = false): void
 {
     $color=systemSettings()['theme_color'];
     $mode=systemSettings()['display_mode'];
@@ -25,8 +33,8 @@ function shopThemeAssets(string $prefix = '', bool $customer = false): void
         $defaultMode=$mode==='dark'?'dark':'light';
         echo '<script>(()=>{let mode='.json_encode($defaultMode).';try{const saved=localStorage.getItem("sauber_customer_mode");if(saved==="light"||saved==="dark")mode=saved;}catch{}document.documentElement.dataset.shopMode=mode;})();</script>';
     } else {
-        $mode=$mode==='dark'?'dark':'light';
-        echo '<script>(()=>{let mode='.json_encode($mode).';document.documentElement.dataset.shopDefaultMode=mode;try{const saved=localStorage.getItem("sauber_staff_mode");if(saved==="light"||saved==="dark")mode=saved;}catch{}if(mode==="light"||mode==="dark")document.documentElement.dataset.shopMode=mode;})();</script>';
+        $resolvedMode=($mode==='dark'||($mode==='default'&&$defaultDark))?'dark':'light';
+        echo '<script>(()=>{let mode='.json_encode($resolvedMode).';document.documentElement.dataset.shopDefaultMode=mode;try{const saved=localStorage.getItem("sauber_staff_mode");if(saved==="light"||saved==="dark")mode=saved;}catch{}if(mode==="light"||mode==="dark")document.documentElement.dataset.shopMode=mode;})();</script>';
     }
     if (is_string($color)&&preg_match('/^#[0-9a-fA-F]{6}$/D',$color)) {
     // Use a contrast-safe shade of the chosen hue for white-text buttons.

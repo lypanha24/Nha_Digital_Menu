@@ -88,7 +88,7 @@ $users = queryAdmin('SELECT id, username, full_name, role, is_active, change_req
                 <th class="row-chevron" aria-label="<?= e(staffT("ព័ត៌មានលម្អិត")) ?>"></th></tr></thead>
         <tbody>
         <?php foreach ($users as $user):
-            $status = !$user['is_active'] ? staffT('បានបិទ') : ($user['change_required'] ? 'រង់ចាំប្ដូរពាក្យសម្ងាត់' : staffT('កំពុងប្រើ'));
+            $status = !$user['is_active'] ? staffT('បានបិទ') : ($user['change_required'] ? staffT('រង់ចាំប្ដូរពាក្យសម្ងាត់') : staffT('កំពុងប្រើ'));
             $tone = !$user['is_active'] ? 'danger' : ($user['change_required'] ? 'warning' : 'success');
             $detail = [
                 'heading' => staffT('ព័ត៌មានគណនី'),

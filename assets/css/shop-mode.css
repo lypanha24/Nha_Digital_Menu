@@ -17,9 +17,17 @@ html[data-shop-mode="dark"] .admin-app .sales-breakdown>div,html[data-shop-mode=
 html[data-shop-mode="dark"] .admin-app .sales-breakdown strong {color:var(--mode-text)}
 /* Mobile menu, product modal, order history. */
 html[data-shop-mode="dark"] .customer-app{--customer-bg:var(--mode-bg);--customer-ink:var(--mode-text);--customer-muted:var(--mode-muted);--customer-line:var(--mode-line);--customer-accent:var(--mode-accent);--customer-primary:var(--shop-primary,#69492a)}
-html[data-shop-mode="dark"] .customer-app :is(.customer-header,.customer-search,.customer-product-card,.customer-category,.customer-empty,.customer-nav,.customer-sheet,.customer-sheet-footer,.customer-option span,.customer-field input,.customer-field textarea,.customer-outline,.customer-lang,.customer-stepper button,.customer-service-grid button,.customer-record,.summary-tile,.customer-access-card,.history-order){background:var(--mode-panel);color:var(--mode-text);border-color:var(--mode-line)}
-html[data-shop-mode="dark"] .customer-app :is(.customer-category.selected,.customer-nav [aria-current=page],.customer-option input:checked+span,.customer-stepper,.customer-close,.bill-note,.timeline-dot){background:var(--mode-raised);color:var(--mode-accent);border-color:var(--mode-accent);box-shadow:none}
-html[data-shop-mode="dark"] .customer-app :is(.customer-product-bottom strong,.customer-total-line strong,.bill-item-price,.bill-total strong,.history-order-end,.timeline-step.active .timeline-label){color:var(--mode-accent)}
+html[data-shop-mode="dark"] .customer-app :is(.customer-header,.customer-search,.customer-product-card,.customer-category,.customer-empty,.customer-nav,.customer-sheet,.customer-sheet-footer,.customer-option span,.customer-field input,.customer-field textarea,.customer-outline,.customer-lang,.customer-stepper button,.customer-service-grid button,.customer-record,.summary-tile,.customer-access-card,.history-order,.customer-live-order,.card-step-btn:not(.plus)){background:var(--mode-panel);color:var(--mode-text);border-color:var(--mode-line)}
+html[data-shop-mode="dark"] .customer-app .customer-controls{background:color-mix(in srgb,var(--mode-bg) 88%,transparent)}
+html[data-shop-mode="dark"] .customer-app :is(.customer-category.selected,.customer-nav [aria-current=page],.customer-option input:checked+span,.customer-service-grid button.selected,.customer-stepper,.customer-close,.customer-search-clear,.bill-note,.timeline-dot,.card-inline-stepper){background:var(--mode-raised);color:var(--mode-accent);border-color:var(--mode-accent);box-shadow:none}
+html[data-shop-mode="dark"] .customer-app :is(.customer-product-bottom strong,.customer-price-stack strong,.product-detail-price strong,.customer-total-line strong,.bill-item-price,.bill-total strong,.history-order-end,.timeline-step.active .timeline-label){color:var(--mode-accent)}
+html[data-shop-mode="dark"] .customer-app .customer-product-card.in-cart{border-color:var(--mode-accent)}
+html[data-shop-mode="dark"] .customer-app .product-cart-badge{border-color:var(--mode-panel)}
+html[data-shop-mode="dark"] .customer-app .featured-dot{background:color-mix(in srgb,var(--mode-text) 24%,transparent)}
+html[data-shop-mode="dark"] .customer-app .featured-dot.active{background:var(--mode-accent)}
+html[data-shop-mode="dark"] .customer-app .customer-clear-cart{background:#412328;border-color:#7f3b43;color:#ffb4ad}
+html[data-shop-mode="dark"] .customer-app .customer-clear-cart.is-confirming{background:#dc2626;border-color:#dc2626;color:#fff}
+html[data-shop-mode="dark"] .customer-app .customer-text-action.is-danger{color:#ff9c98}
 html[data-shop-mode="dark"] .customer-app .summary-tile.due,html[data-shop-mode="dark"] .customer-app :is(.timeline-step.active,.timeline-step.complete) .timeline-dot{background:var(--customer-primary);color:#fff}
 /* Cashier and receipt workspace. */
 html[data-shop-mode="dark"] .cashier-app{--cash-bg:var(--mode-bg);--cash-panel:var(--mode-panel);--cash-line:var(--mode-line);--cash-ink:var(--mode-text);--cash-muted:var(--mode-muted);--cash-brand:var(--shop-primary,#69492a);--cash-accent:var(--mode-accent)}

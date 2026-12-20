@@ -51,6 +51,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <button class="btn btn-primary" data-ui-icon="save"><?= e(staffT("រក្សាទុក")) ?></button>
 <?php if (!empty($_SESSION['must_change_password'])): ?>
 <p><?= e(staffT("សូមប្ដូរពាក្យសម្ងាត់មុនចូលប្រើប្រព័ន្ធ។")) ?></p>
-<button class="btn btn-outline-secondary modal-secondary" formnovalidate formaction="logout" data-confirm-message="ចាកចេញពីប្រព័ន្ធ?" data-ui-icon="log-out"><?= e(staffT("ចាកចេញ")) ?></button>
+<button class="btn btn-outline-secondary modal-secondary" formnovalidate formaction="logout" data-confirm-message="<?= e(staffT("ចាកចេញពីប្រព័ន្ធ?")) ?>" data-ui-icon="log-out"><?= e(staffT("ចាកចេញ")) ?></button>
 <?php else: ?><a href="<?= $_SESSION['admin_role'] === 'owner' ? 'dashboard' : '../service/dashboard' ?>"><?= e(staffT("ត្រឡប់")) ?></a><?php endif; ?>
 </form></div></dialog></body></html>

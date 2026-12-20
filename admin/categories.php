@@ -141,7 +141,7 @@ $categories = $pdo->query('SELECT c.*, (SELECT COUNT(*) FROM menu_items m WHERE 
             <?php foreach ($categories as $cat):
                 $detail = [
                     'heading' => staffT('ព័ត៌មានប្រភេទ'),
-                    'title' => $cat['name_km'],
+                    'title' => staffName($cat['name_km'], $cat['name_en']),
                     'subtitle' => $cat['name_en'],
                     'icon' => categoryIconName($cat['icon']),
                     'badge' => $cat['is_active'] ? staffT('កំពុងបង្ហាញ') : staffT('បានលាក់'),

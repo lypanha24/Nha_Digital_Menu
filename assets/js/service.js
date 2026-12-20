@@ -65,7 +65,8 @@
   function updateElapsed(node) {
     const seconds = Math.max(0, Math.floor(Date.now()/1000 + clockOffset - Number(node.dataset.elapsed)));
     const minutes = Math.floor(seconds / 60);
-    node.textContent = seconds < 60 ? window.staffT('ក្រោម 1 នាទី') : minutes < 60 ? minutes + window.staffT(' នាទី') : Math.floor(minutes/60) + window.staffT(' ម៉ោង ') + minutes%60 + window.staffT(' នាទី');
+    const hourUnit = window.staffLanguage === 'en' ? ' hr ' : ' ម៉ោង ';
+    node.textContent = seconds < 60 ? window.staffT('ក្រោម 1 នាទី') : minutes < 60 ? minutes + window.staffT(' នាទី') : Math.floor(minutes/60) + hourUnit + minutes%60 + window.staffT(' នាទី');
     node.classList.toggle('long-wait', minutes >= 15);
   }
   function updateAllElapsed() { document.querySelectorAll('[data-elapsed]').forEach(updateElapsed); }
@@ -334,10 +335,11 @@
   }
   async function confirmCancellation() {
     if (!window.Swal) return window.confirm(window.staffT('តើអ្នកចង់បោះបង់កម្ម៉ង់នេះមែនទេ?'));
+    const dark = document.documentElement.dataset.shopMode === 'dark';
     const result = await Swal.fire({
       title:window.staffT('បោះបង់កម្ម៉ង់?'),text:window.staffT('តើអ្នកចង់បោះបង់កម្ម៉ង់នេះមែនទេ?'),icon:'warning',
       showCancelButton:true,confirmButtonText:window.staffT('បោះបង់កម្ម៉ង់'),cancelButtonText:window.staffT('ត្រឡប់ក្រោយ'),
-      confirmButtonColor:'#b91c1c',background:'#182437',color:'#f8fafc'
+      confirmButtonColor:'#b91c1c',...(dark ? {background:'#182437',color:'#f8fafc'} : {})
     });
     return result.isConfirmed;
   }

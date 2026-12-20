@@ -74,7 +74,7 @@ function customerRef(): string
     if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token)) {
         $token = bin2hex(random_bytes(32));
         $path = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
-        $path = preg_replace('#/(api|admin|service)$#', '', $path);
+        $path = preg_replace('#/(api|admin|service|cashier)$#', '', $path);
         $path = implode('/', array_map('rawurlencode', array_map('rawurldecode', explode('/', $path))));
         setcookie('sauber_guest', $token, [
             'expires' => time() + 30 * 86400,
@@ -233,8 +233,8 @@ function getBaseUrl(): string
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '');
-    // Normalize if called from /admin or /service
-    $baseDir = preg_replace('#/(admin|service|api)$#', '', str_replace('\\', '/', $scriptDir));
+    // Normalize if called from /admin, /service, /cashier, or /api
+    $baseDir = preg_replace('#/(admin|service|cashier|api)$#', '', str_replace('\\', '/', $scriptDir));
     $baseDir = implode('/', array_map('rawurlencode', array_map('rawurldecode', explode('/', $baseDir))));
     return rtrim($scheme . '://' . $host . $baseDir, '/');
 }

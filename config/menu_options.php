@@ -104,10 +104,10 @@ function orderOptionSnapshot(?string $json): array
 function customizationAdjustment($value, bool $allowNegative = false): int
 {
     if (!is_string($value) || !preg_match('/^-?\\d{1,8}(\\.\\d{1,2})?$/D', trim($value))) {
-        throw new DomainException('តម្លៃជម្រើសមិនត្រឹមត្រូវ។');
+        throw new DomainException(staffT('តម្លៃជម្រើសមិនត្រឹមត្រូវ។'));
     }
     $cents = (int)round((float)$value * 100);
-    if (!$allowNegative && $cents < 0) throw new DomainException('តម្លៃ Topping ត្រូវតែសូន្យ ឬវិជ្ជមាន។');
+    if (!$allowNegative && $cents < 0) throw new DomainException(staffT('តម្លៃ Topping ត្រូវតែសូន្យ ឬវិជ្ជមាន។'));
     return $cents;
 }
 
@@ -117,17 +117,17 @@ function customizationFromForm(array $post, int $baseCents): string
     $small = customizationAdjustment($post['small_delta'] ?? '0', true);
     $large = customizationAdjustment($post['large_delta'] ?? '0', true);
     if ($baseCents + min($small, 0) < 0 || $baseCents + min($large, 0) < 0) {
-        throw new DomainException('តម្លៃក្រោយកែទំហំមិនអាចតិចជាងសូន្យ។');
+        throw new DomainException(staffT('តម្លៃក្រោយកែទំហំមិនអាចតិចជាងសូន្យ។'));
     }
     $enabled = $post['topping_enabled'] ?? [];
     $prices = $post['topping_price'] ?? [];
-    if (!is_array($enabled) || !is_array($prices)) throw new DomainException('ជម្រើស Topping មិនត្រឹមត្រូវ។');
+    if (!is_array($enabled) || !is_array($prices)) throw new DomainException(staffT('ជម្រើស Topping មិនត្រឹមត្រូវ។'));
     $toppings = [];
     foreach (toppingCatalog() as $id => $label) {
         if (isset($enabled[$id])) $toppings[$id] = customizationAdjustment($prices[$id] ?? '0');
     }
     if ($baseCents + max(0, $small, $large) + array_sum($toppings) > 9999999999) {
-        throw new DomainException('តម្លៃជម្រើសលើសកំណត់។');
+        throw new DomainException(staffT('តម្លៃជម្រើសលើសកំណត់។'));
     }
     return json_encode(['enabled'=>true, 'small_delta_cents'=>$small, 'large_delta_cents'=>$large, 'toppings'=>$toppings]);
 }

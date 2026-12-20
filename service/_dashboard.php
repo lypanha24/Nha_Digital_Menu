@@ -20,7 +20,7 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
   <link rel="stylesheet" href="../assets/vendor/sweetalert2/sweetalert2-11.26.28.min.css">
   <script src="../assets/vendor/sweetalert2/sweetalert2-11.26.28.min.js" defer></script>
   <?php require_once __DIR__ . '/../config/staff_alerts_view.php'; staffAlertAssets($kitchen ? 'kitchen' : 'service'); ?>
-  <?php shopThemeAssets('../'); ?>
+  <?php shopThemeAssets('../', false, true); ?>
 </head>
 <body class="service-mode service-app <?= $kitchen ? 'kitchen-mode' : '' ?>">
 <?php $staffWorkspace = $kitchen ? 'kitchen' : 'service'; include __DIR__ . '/../config/staff_header.php'; ?>

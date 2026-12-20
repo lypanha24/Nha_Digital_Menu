@@ -37,9 +37,21 @@ foreach ($items as &$item) {
 }
 unset($item);
 
+$ref = customerRef();
+$activeStmt = $pdo->prepare(
+    "SELECT order_code, status, total_amount, created_at
+     FROM orders
+     WHERE customer_ref = ? AND table_code = ? AND status IN ('PENDING', 'PREPARING', 'READY', 'SERVED')
+     ORDER BY FIELD(status, 'READY', 'PREPARING', 'PENDING', 'SERVED'), id DESC LIMIT 20"
+);
+$activeStmt->execute([$ref, $table['table_code']]);
+$activeOrders = $activeStmt->fetchAll();
+
 jsonResponse([
-    'success'    => true,
-    'table'      => $table,
-    'categories' => $categories,
-    'items'      => $items,
+    'success'       => true,
+    'table'         => $table,
+    'exchange_rate' => shopExchangeRate($pdo),
+    'active_orders' => $activeOrders,
+    'categories'    => $categories,
+    'items'         => $items,
 ]);

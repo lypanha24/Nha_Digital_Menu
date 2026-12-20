@@ -36,8 +36,8 @@ if ($recentOrders) {
     $itemStatement->execute($ids);
     foreach ($itemStatement->fetchAll() as $item) {
         $itemsByOrder[$item['order_id']][] = [
-            'name' => $item['item_name_km'],
-            'subtitle' => $item['item_name_en'],
+            'name' => staffName($item['item_name_km'], $item['item_name_en']),
+            'subtitle' => staffLanguage() === 'en' ? '' : $item['item_name_en'],
             'quantity' => (int)$item['quantity'],
             'unit' => formatPrice($item['unit_price']),
             'subtotal' => formatPrice($item['subtotal']),

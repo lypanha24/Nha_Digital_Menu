@@ -93,7 +93,7 @@ function customerNav(string $tableCode, string $page): void
         <a href="<?= e($menu . '&cart=1') ?>"><span class="nav-symbol" aria-hidden="true" data-ui-icon="shopping-cart"></span><span data-i18n="nav_cart">កន្ត្រក</span></a>
       <?php endif; ?>
       <a href="history?table=<?= urlencode($tableCode) ?>" <?= $page === 'history' || $page === 'status' ? 'aria-current="page"' : '' ?>>
-        <span class="nav-symbol" aria-hidden="true" data-ui-icon="history"></span><span data-i18n="nav_orders">Order</span>
+        <span class="nav-symbol" aria-hidden="true" data-ui-icon="history"></span><span data-i18n="nav_orders">Order</span><span class="nav-count nav-order-dot" id="navOrdersCount" hidden>0</span>
       </a>
       <?php if ($page === 'menu'): ?>
         <button id="openServiceModal" type="button" disabled><span class="nav-symbol" aria-hidden="true" data-ui-icon="concierge-bell"></span><span data-i18n="nav_service">សេវា</span></button>
@@ -107,7 +107,7 @@ function customerNav(string $tableCode, string $page): void
 function customerScripts(string $tableCode, string $page, string $orderCode = ''): void
 {
     $config = ['tableCode'=>$tableCode, 'page'=>$page, 'orderCode'=>$orderCode, 'currency'=>APP_CURRENCY,
-        'csrfToken'=>csrfToken(), 'logo'=>brandIconUrl()];
+        'exchangeRate'=>shopExchangeRate(), 'csrfToken'=>csrfToken(), 'logo'=>brandIconUrl()];
     $file = $page === 'menu' ? 'customer.js' : 'customer-orders.js';
     $assets = dirname(__DIR__) . '/assets/js/';
     ?>

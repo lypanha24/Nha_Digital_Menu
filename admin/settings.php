@@ -39,8 +39,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $logo='uploads/brand_'.bin2hex(random_bytes(16)).'.'.$extensions[$mime];
             if(!move_uploaded_file($file['tmp_name'],dirname(__DIR__).'/'.$logo)) throw new DomainException(staffT('មិនអាចរក្សាទុក Logo បាន។'));
         }
+        $oldLogo=(string)(systemSettings()['logo_path']??'');
+        $resetLogo=(int)isset($_POST['reset_logo']);
         $stmt=getDB()->prepare('UPDATE system_settings SET shop_name=?,phone=?,address=?,receipt_footer=?,public_base_url=?,exchange_rate=?,theme_color=?,display_mode=?,logo_path=CASE WHEN ? IS NOT NULL THEN ? WHEN ?=1 THEN NULL ELSE logo_path END,logo_mime=CASE WHEN ? IS NOT NULL THEN ? WHEN ?=1 THEN NULL ELSE logo_mime END WHERE id=1');
-        $stmt->execute([...array_values($values),$rate,$theme,$mode,$logo,$logo,(int)isset($_POST['reset_logo']),$mime,$mime,(int)isset($_POST['reset_logo'])]);
+        $stmt->execute([...array_values($values),$rate,$theme,$mode,$logo,$logo,$resetLogo,$mime,$mime,$resetLogo]);
+        if (($logo!==null || $resetLogo===1) && $oldLogo!=='' && $oldLogo!==$logo && preg_match('~^uploads/brand_[a-f0-9]{32}\.(png|jpg|webp)$~D',$oldLogo) && is_file(dirname(__DIR__).'/'.$oldLogo)) {
+            @unlink(dirname(__DIR__).'/'.$oldLogo);
+        }
         $_SESSION['notice']=staffT('បានរក្សាទុកការកំណត់។');
         header('Location: settings',true,303); exit;
     } catch(DomainException $ex){$error=$ex->getMessage();}

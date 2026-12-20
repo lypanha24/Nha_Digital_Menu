@@ -10,7 +10,11 @@ manage('menu_items', function (string $action, int $id, array $row) {
         return;
     }
     if ($id && $action === 'delete_item') {
+        $oldImage = (string)($row['image_url'] ?? '');
         queryAdmin('DELETE FROM menu_items WHERE id=?', [$id]);
+        if (preg_match('~^uploads/menu/item_[a-f0-9]{24}\.(jpg|png|webp)$~D', $oldImage) && is_file(dirname(__DIR__) . '/' . $oldImage)) {
+            @unlink(dirname(__DIR__) . '/' . $oldImage);
+        }
         return;
     }
     if ($action !== 'add_item') throw new DomainException(staffT('សកម្មភាពមិនត្រឹមត្រូវ។'));
@@ -47,6 +51,10 @@ manage('menu_items', function (string $action, int $id, array $row) {
     if ($upload && !move_uploaded_file($file['tmp_name'], dirname(__DIR__) . '/' . $url)) {
         throw new DomainException(staffT('មិនអាចរក្សាទុករូបភាពបានទេ។'));
     }
+    $oldImage = (string)($row['image_url'] ?? '');
+    if ($id && $oldImage !== '' && $oldImage !== $url && preg_match('~^uploads/menu/item_[a-f0-9]{24}\.(jpg|png|webp)$~D', $oldImage) && is_file(dirname(__DIR__) . '/' . $oldImage)) {
+        @unlink(dirname(__DIR__) . '/' . $oldImage);
+    }
 });
 
 $categories = $pdo->query('SELECT id, name_km, name_en FROM categories ORDER BY sort_order ASC, id ASC')->fetchAll();
@@ -77,7 +85,8 @@ if ($editing) {
 if (str_starts_with($imageUrlValue, 'uploads/menu/')) {
     $imageUrlValue = '';
 }
-$removeExisting = !empty($record['remove_image']);
+$removeExisting = $editingOptions ? isset($_POST['remove_image']) : !empty($record['remove_image']);
+$isPopular = $editingOptions ? isset($_POST['is_popular']) : !empty($record['is_popular']);
 $previewSource = '';
 if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
     && in_array(parse_url($imageUrlValue, PHP_URL_SCHEME), ['http','https'], true)) {
@@ -204,7 +213,7 @@ if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
           </div>
           <div style="display:flex; align-items:flex-end; gap:10px;">
             <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; padding-bottom:10px;">
-              <input class="form-check-input" type="checkbox" <?= !empty($record['is_popular']) ? 'checked' : '' ?> name="is_popular" value="1"> <?= e(staffT("⭐ ពេញនិយម")) ?>
+              <input class="form-check-input" type="checkbox" <?= $isPopular ? 'checked' : '' ?> name="is_popular" value="1"> <?= e(staffT("⭐ ពេញនិយម")) ?>
             </label>
           </div>
 

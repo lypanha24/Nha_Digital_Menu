@@ -31,7 +31,7 @@ if ($orders) {
     foreach ($stmt->fetchAll() as $item) $itemsByOrder[$item['order_id']][]=$item;
 }
 $recent=$pdo->query('SELECT receipt_code,table_code,method,currency,net_cents,paid_at FROM payments ORDER BY id DESC LIMIT 15')->fetchAll();
-$rate=(int)(systemSettings()['exchange_rate'] ?: $pdo->query('SELECT exchange_rate FROM payments ORDER BY id DESC LIMIT 1')->fetchColumn() ?: DEFAULT_EXCHANGE_RATE);
+$rate=shopExchangeRate($pdo);
 $pdo->commit();
 $statuses=['PENDING'=>staffT('រង់ចាំ'),'PREPARING'=>staffT('កំពុងរៀបចំ'),'READY'=>staffT('រួចរាល់'),'SERVED'=>staffT('បានបម្រើ')];
 ?>

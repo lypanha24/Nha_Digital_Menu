@@ -49,4 +49,4 @@ $amounts->execute($filter);
 $totals = $amounts->fetch();
 $pdo->commit();
 
-jsonResponse(['success'=>true, 'table'=>$table, 'orders'=>$orders, 'bill_items'=>$items, 'totals'=>$totals]);
+jsonResponse(['success'=>true, 'table'=>$table, 'exchange_rate'=>shopExchangeRate($pdo), 'orders'=>$orders, 'bill_items'=>$items, 'totals'=>$totals]);

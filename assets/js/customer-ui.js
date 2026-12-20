@@ -9,7 +9,8 @@
       view_cart:'មើលកន្ត្រក', cart_empty:'កន្ត្រករបស់អ្នកទទេ', edit:'កែប្រែ', remove:'ដកចេញ', close:'បិទ', quantity:'ចំនួន',
       order_note_label:'កំណត់ចំណាំ Order', order_note_placeholder:'កំណត់ចំណាំសម្រាប់ហាង (ស្រេចចិត្ត)', item_note:'កំណត់ចំណាំមុខទំនិញ',
       optional_note:'ស្រេចចិត្ត...', total:'សរុប', confirm_order:'បញ្ជាក់ការកម្ម៉ង់', sending:'កំពុងផ្ញើការកម្ម៉ង់...',
-      service_title:'ហៅសេវាកម្ម', service_note:'សារបន្ថែម (ស្រេចចិត្ត)', opt_call_staff:'ហៅបុគ្គលិក', opt_request_bill:'សុំគិតលុយ',
+      service_title:'ហៅសេវាកម្ម', service_choose_hint:'សូមជ្រើសរើសប្រភេទសេវាកម្មដែលអ្នកត្រូវការ', send_service:'ផ្ញើសំណើទៅបុគ្គលិក', sending_service:'កំពុងផ្ញើសំណើ...',
+      service_note:'សារបន្ថែម (ស្រេចចិត្ត)', opt_call_staff:'ហៅបុគ្គលិក', opt_request_bill:'សុំគិតលុយ',
       opt_water:'សុំទឹក', opt_other:'សំណើផ្សេងៗ', alert_sent:'បានផ្ញើសំណើទៅបុគ្គលិក', error_alert:'មិនអាចផ្ញើសំណើបាន សូមសាកម្ដងទៀត',
       scan_required:'សូម Scan QR Code នៅលើតុរបស់អ្នកម្ដងទៀត។',
       error_menu:'មិនអាចទាញ Menu បាន សូមសាកម្ដងទៀត', error_order:'កម្ម៉ង់មិនបាន សូមសាកម្ដងទៀត ឬ Refresh Menu',
@@ -28,6 +29,8 @@
       max_qty:'ចំនួនអតិបរមា 99 ក្នុងមួយជម្រើស។', max_cart:'អាចដាក់បានរហូតដល់ 100 ប្រភេទជម្រើសក្នុងមួយ Order។', item_unavailable:'មុខទំនិញនេះមិនអាចកម្ម៉ង់បានទេ។',
       invoice_note:'សរុប Order មិនទាន់ទូទាត់របស់អ្នកនៅតុនេះ។', bill_empty:'វិក្កយបត្រត្រូវបានទូទាត់ ឬមិនទាន់មាន Order។',
       history_limit:'បង្ហាញ Order ថ្មីៗរហូតដល់ 100។', more:'មើលបន្ថែម', continue_order:'កម្ម៉ង់ឥឡូវ',
+      clear_search:'លុបការស្វែងរក', active_orders_count:'Order កំពុងដំណើរការ', track_order:'តាមដាន', customize:'ជ្រើសរើស', in_cart:'ក្នុងកន្ត្រក',
+      clear_cart:'សម្អាតទាំងអស់', confirm_clear_cart:'បញ្ជាក់លុប?', cart_cleared:'បានសម្អាតកន្ត្រករួចរាល់',
     },
     en: {
       menu_title:'Menu', loading:'Loading...', nav_menu:'Menu', nav_cart:'Cart', nav_orders:'Orders', nav_service:'Service',
@@ -37,7 +40,8 @@
       view_cart:'View cart', cart_empty:'Your cart is empty', edit:'Edit', remove:'Remove', close:'Close', quantity:'Quantity',
       order_note_label:'Order note', order_note_placeholder:'Extra instructions (optional)', item_note:'Item note',
       optional_note:'Optional...', total:'Total', confirm_order:'Confirm order', sending:'Sending order...',
-      service_title:'Request service', service_note:'Extra message (optional)', opt_call_staff:'Call staff', opt_request_bill:'Request bill',
+      service_title:'Request service', service_choose_hint:'Select the service you need below', send_service:'Send request to staff', sending_service:'Sending request...',
+      service_note:'Extra message (optional)', opt_call_staff:'Call staff', opt_request_bill:'Request bill',
       opt_water:'Need water', opt_other:'Other request', alert_sent:'Request sent to staff', error_alert:'Could not send request. Try again.',
       scan_required:'Please scan the QR code at your table again.',
       error_menu:'Unable to load menu. Please try again.', error_order:'Unable to place order. Try again or refresh the menu.',
@@ -56,6 +60,8 @@
       max_qty:'Maximum 99 per selection.', max_cart:'You can add up to 100 distinct selections per order.', item_unavailable:'This item is no longer available.',
       invoice_note:'Your unpaid orders for this table.', bill_empty:'Your bill is paid or there are no orders yet.',
       history_limit:'Showing up to 100 recent orders.', more:'View more', continue_order:'Order now',
+      clear_search:'Clear search', active_orders_count:'active orders', track_order:'Track', customize:'Customize', in_cart:'in cart',
+      clear_cart:'Clear all', confirm_clear_cart:'Confirm clear?', cart_cleared:'Cart cleared',
     }
   };
   const memory = {};
@@ -67,7 +73,17 @@
   let lang = storage.get('sauber_lang') === 'en' ? 'en' : 'km';
   const t = key => dictionary[lang][key] || key;
   function label(item, field = 'name') { return item[field + '_' + lang] || item[field + '_' + (lang === 'km' ? 'en' : 'km')] || ''; }
+  let exchangeRate = Number(cfg.exchangeRate) > 0 ? Number(cfg.exchangeRate) : 4000;
+  function setExchangeRate(rate) {
+    const num = Number(rate);
+    if (Number.isFinite(num) && num > 0) exchangeRate = Math.round(num);
+  }
   function money(amount) { return cfg.currency + Number(amount || 0).toFixed(2); }
+  function khr(amount) {
+    const cents = Math.round(Math.abs(Number(amount || 0)) * 100);
+    const riel = Math.floor((cents * exchangeRate + 50) / 100);
+    return (Number(amount || 0) < 0 ? '−' : '') + riel.toLocaleString('en-US') + ' ៛';
+  }
   function text(tag, className, value) {
     const el = document.createElement(tag);
     if (className) el.className = className;
@@ -119,13 +135,21 @@
   function notify(message, error = false) {
     const toast = document.getElementById('toast');
     if (!toast) return;
-    const dialog = document.querySelector('.customer-sheet[open]');
+    const dialog = document.querySelector('.customer-sheet[open]:not(.is-closing)');
     (dialog || document.body).appendChild(toast);
+    clearTimeout(notify.timer);
+    clearTimeout(notify.hideTimer);
+    toast.classList.remove('is-hiding');
     toast.textContent = message;
     toast.className = 'customer-toast' + (error ? ' error' : '');
     toast.hidden = false;
-    clearTimeout(notify.timer);
-    notify.timer = setTimeout(() => { toast.hidden = true; }, 3500);
+    notify.timer = setTimeout(() => {
+      toast.classList.add('is-hiding');
+      notify.hideTimer = setTimeout(() => {
+        toast.hidden = true;
+        toast.classList.remove('is-hiding');
+      }, 210);
+    }, 3300);
   }
   function message(data, fallback) { return data?.code === 'TABLE_ACCESS_REQUIRED' ? t('scan_required') : lang === 'km' && data?.message ? data.message : t(fallback); }
   const statusKey = status => ({PENDING:'pending', PREPARING:'preparing', READY:'ready', SERVED:'served', PAID:'paid', CANCELLED:'cancelled'})[status] || '';
@@ -159,6 +183,9 @@
     document.documentElement.dataset.shopMode=mode;
     storage.set('sauber_customer_mode',mode);
     syncModeToggle();
+    modeToggle.classList.remove('is-spinning');
+    void modeToggle.offsetWidth;
+    modeToggle.classList.add('is-spinning');
   });
   syncModeToggle();
   const toggle = document.getElementById('langToggle');
@@ -174,6 +201,6 @@
     if (toast && event.target instanceof HTMLDialogElement && event.target.contains(toast)) document.body.appendChild(toast);
   }, true);
   applyStatic();
-  window.CustomerUI = { t, label, money, text, picture, categoryIcon, storage, applyStatic, notify, message, statusLabel, statusDescription, statusBadge,
-    optionText, setTable, get lang() { return lang; } };
+  window.CustomerUI = { t, label, money, khr, setExchangeRate, text, picture, categoryIcon, storage, applyStatic, notify, message, statusLabel, statusDescription, statusBadge,
+    optionText, setTable, get lang() { return lang; }, get exchangeRate() { return exchangeRate; } };
 })();

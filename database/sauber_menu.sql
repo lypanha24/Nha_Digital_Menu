@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS payment_orders (
 
 -- ==========================================================
 -- Sample Seed Data (Demo Menu & Tables)
--- Note: Default Admin (admin / admin123) is auto-created on first visit to /admin/login.php
+-- Note: On a fresh database, set INITIAL_ADMIN_PASSWORD (12-72 chars) in config/local.php before opening /admin/login to auto-create the initial 'admin' owner account.
 -- ==========================================================
 
 INSERT INTO `dining_tables` (`table_code`, `table_name`, `seats`) VALUES

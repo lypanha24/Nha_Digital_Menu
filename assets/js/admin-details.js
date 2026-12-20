@@ -88,7 +88,8 @@
       }
       info.appendChild(node('span', 'detail-muted', item.quantity + ' × ' + item.unit));
       if (item.options?.length) {
-        info.appendChild(node('span', 'detail-muted', item.options.map(option => option.group_km + ': ' + option.name_km).join(' · ')));
+        const en = window.staffLanguage === 'en';
+        info.appendChild(node('span', 'detail-muted', item.options.map(option => (en ? option.group_en || option.group_km : option.group_km || option.group_en) + ': ' + (en ? option.name_en || option.name_km : option.name_km || option.name_en)).join(' · ')));
       }
       if (item.note) info.appendChild(node('span', 'detail-order-note', item.note));
       row.append(info, node('strong', 'detail-order-subtotal', item.subtotal));

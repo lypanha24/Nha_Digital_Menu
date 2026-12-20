@@ -45,6 +45,7 @@ foreach ($order['items'] as &$item) {
 unset($item);
 
 jsonResponse([
-    'success' => true,
-    'order'   => $order,
+    'success'       => true,
+    'exchange_rate' => shopExchangeRate($pdo),
+    'order'         => $order,
 ]);

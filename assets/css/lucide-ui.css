@@ -89,10 +89,11 @@ button[data-ui-icon],a[data-ui-icon] {display:inline-flex;align-items:center;jus
 [data-ui-icon].customer-search-icon::before {width:20px;height:20px}
 .customer-service-grid [data-ui-icon]::before {width:25px;height:25px}
 .customer-service-grid button[data-ui-icon] {display:grid;gap:7px;justify-items:center}
-.customer-app .customer-close[data-ui-icon],.customer-app .customer-add[data-ui-icon],.customer-mode-toggle[data-ui-icon],.customer-stepper button[data-ui-icon] {display:grid;place-items:center;gap:0}
+.customer-app :is(.customer-close,.customer-add,.customer-mode-toggle,.card-step-btn,.customer-search-clear) {display:grid;place-items:center;gap:0}
 .customer-app :is(.customer-close,.customer-add,.customer-mode-toggle) [data-ui-icon]::before {width:20px;height:20px}
 .customer-app :is(.customer-close,.customer-add,.customer-mode-toggle)[data-ui-icon]::before {width:20px;height:20px}
-.customer-stepper button[data-ui-icon]::before {width:16px;height:16px}
+.customer-stepper button[data-ui-icon]::before,.card-step-btn[data-ui-icon]::before,.customer-search-clear[data-ui-icon]::before {width:15px;height:15px}
+.live-order-cta[data-ui-icon]::before,.featured-action[data-ui-icon]::before {order:2;width:14px;height:14px}
 .admin-app :is(.modal-close,.detail-trigger)[data-ui-icon] {display:grid;place-items:center;gap:0}
 .admin-app :is(.modal-close,.detail-trigger)[data-ui-icon]::before {width:19px;height:19px}
 .customer-cart-bar[data-ui-icon],.customer-primary[data-ui-icon] {display:flex}

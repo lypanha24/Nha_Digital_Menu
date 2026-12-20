@@ -19,7 +19,7 @@ $input = getJsonInput();
 $alertId = filter_var($input['alert_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
 
 if ($alertId <= 0) {
-    jsonResponse(['success' => false, 'message' => 'Alert ID មិនត្រឹមត្រូវ'], 400);
+    jsonResponse(['success' => false, 'message' => staffT('Alert ID មិនត្រឹមត្រូវ')], 400);
 }
 
 $pdo = getDB();
@@ -33,5 +33,5 @@ if ($stmt->rowCount() === 0) {
 
 jsonResponse([
     'success' => true,
-    'message' => 'បានដោះស្រាយ Alert រួចរាល់',
+    'message' => staffT('បានដោះស្រាយ Alert រួចរាល់'),
 ]);

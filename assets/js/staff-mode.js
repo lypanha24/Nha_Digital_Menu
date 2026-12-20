@@ -17,7 +17,10 @@
   buttons.forEach(button=>button.addEventListener('click',()=>{
     const mode=effectiveMode()==='dark'?'light':'dark';
     root.dataset.shopMode=mode;
-    try {localStorage.setItem(key,mode);} catch {}
+    try {
+      if (mode===root.dataset.shopDefaultMode) localStorage.removeItem(key);
+      else localStorage.setItem(key,mode);
+    } catch {}
     render();
   }));
   window.addEventListener('storage',event=>{
