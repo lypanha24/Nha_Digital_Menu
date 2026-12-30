@@ -15,7 +15,7 @@ $filter = [$ref, $table['table_code']];
 
 $pdo->beginTransaction();
 $history = $pdo->prepare(
-    "SELECT o.order_code,o.status,o.total_amount,o.created_at,o.paid_at,
+    "SELECT o.id,o.order_code,o.status,o.total_amount,o.created_at,o.paid_at,
             CASE WHEN o.status='PAID' THEN COALESCE(po.net_cents/100,o.total_amount) ELSE NULL END AS paid_amount
      FROM orders o LEFT JOIN payment_orders po ON po.order_id=o.id
      WHERE o.customer_ref=? AND o.table_code=? AND
@@ -24,6 +24,27 @@ $history = $pdo->prepare(
 );
 $history->execute($filter);
 $orders = $history->fetchAll();
+
+if ($orders) {
+    $orderIds = array_column($orders, 'id');
+    $ph = implode(',', array_fill(0, count($orderIds), '?'));
+    $orderItemsStmt = $pdo->prepare(
+        "SELECT order_id, menu_item_id, item_name_km, item_name_en, quantity, item_note, options_json
+         FROM order_items WHERE order_id IN ($ph) ORDER BY id ASC"
+    );
+    $orderItemsStmt->execute($orderIds);
+    $byOrder = [];
+    foreach ($orderItemsStmt->fetchAll() as $row) {
+        $row['options'] = orderOptionSnapshot($row['options_json']);
+        unset($row['options_json']);
+        $byOrder[$row['order_id']][] = $row;
+    }
+    foreach ($orders as &$ord) {
+        $ord['items'] = $byOrder[$ord['id']] ?? [];
+        unset($ord['id']);
+    }
+    unset($ord);
+}
 
 $bill = $pdo->prepare(
     "SELECT o.order_code, i.item_name_km, i.item_name_en, i.quantity, i.unit_price,

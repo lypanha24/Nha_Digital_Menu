@@ -29,6 +29,10 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
     <div><h1><?= e($title) ?></h1><p><?= $kitchen ? staffT('រៀបចំម្ហូប និងភេសជ្ជៈតាមលំដាប់កម្ម៉ង់') : staffT('គ្រប់គ្រងតុ កម្ម៉ង់ និងសំណើភ្ញៀវ') ?></p></div>
     <div class="service-controls">
       <div class="connection-pill" id="connectionStatus" data-state="connecting" role="status"><i></i><span id="connectionLabel"><?= e(staffT("កំពុងភ្ជាប់...")) ?></span><time id="serverClock">--:--:--</time></div>
+      <?php if (!$kitchen): ?>
+      <button type="button" class="service-control service-control-primary" id="takeOrderBtn" data-ui-icon="plus"><?= e(staffT("កម្ម៉ង់ឱ្យតុ")) ?></button>
+      <?php endif; ?>
+      <button type="button" class="service-control" id="menuAvailBtn" data-ui-icon="coffee"><?= e(staffT("បិទ/បើកមុខទំនិញ")) ?></button>
       <button type="button" class="service-control" id="soundToggleBtn" aria-pressed="false" data-ui-icon="volume-x"><?= e(staffT("បើកសំឡេង")) ?></button>
       <button type="button" class="service-control" id="testSoundBtn" data-ui-icon="play"><?= e(staffT("សាកសំឡេង")) ?></button>
       <button type="button" class="service-control" id="refreshBtn" data-ui-icon="refresh-cw"><?= e(staffL("ធ្វើបច្ចុប្បន្នភាព", "Refresh")) ?></button>
@@ -50,10 +54,73 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
     <div class="alert-banner-list" id="alertsList"></div>
   </section>
 
-  <div class="service-workspace">
+  <div class="service-workspace" id="serviceWorkspace">
   <section class="service-section service-tables">
-    <div class="section-heading"><h2><?= e(staffT("ស្ថានភាពតុ")) ?></h2><button type="button" class="service-control compact" id="showAllTables" aria-pressed="true" data-ui-icon="layout-dashboard"><?= e(staffT("មើលតុទាំងអស់")) ?></button></div>
-    <div class="table-board" id="tableBoard"><p class="service-empty"><?= e(staffT("កំពុងទាញទិន្នន័យ...")) ?></p></div>
+    <div class="section-heading">
+      <h2><?= e(staffT("ស្ថានភាពតុ")) ?></h2>
+      <div class="service-section-actions">
+        <div class="table-view-switch" id="tableViewSwitch" role="group" aria-label="<?= e(staffT("របៀបមើលតុ")) ?>">
+          <button type="button" class="active" data-table-view="3d" aria-pressed="true">3D</button>
+          <button type="button" data-table-view="3d-full" aria-pressed="false">Full 3D</button>
+          <button type="button" data-table-view="grid" aria-pressed="false">Grid</button>
+        </div>
+        <button type="button" class="service-control compact" id="showAllTables" aria-pressed="true" data-ui-icon="layout-dashboard"><?= e(staffT("មើលតុទាំងអស់")) ?></button>
+      </div>
+    </div>
+    <div class="floor3d-shell" id="tableFloor3D">
+      <div class="floor3d-bar">
+        <div class="floor3d-legend">
+          <span><i class="lg-dot lg-free"></i><?= e(staffT("ទំនេរ")) ?></span>
+          <span><i class="lg-dot lg-busy"></i><?= e(staffT("កំពុងប្រើ")) ?></span>
+          <span><i class="lg-dot lg-alert"></i><?= e(staffT("មានសំណើ/Order")) ?></span>
+        </div>
+        <div class="floor3d-bar-tools">
+          <button type="button" class="floor3d-angle-btn" id="floor3dEditBtn" aria-pressed="false" title="<?= e(staffT("កែប្លង់ហាង 3D")) ?>">✎ <?= e(staffT("កែប្លង់")) ?></button>
+          <button type="button" class="floor3d-angle-btn" id="floor3dAngleBtn" aria-pressed="true">3D</button>
+          <button type="button" class="floor3d-angle-btn" id="floor3dExpandBtn" aria-pressed="false" title="<?= e(staffT("ពង្រីកពេញអេក្រង់")) ?>">⛶ Full</button>
+        </div>
+      </div>
+
+      <div class="floor3d-editor" id="floor3dEditor" hidden>
+        <div class="floor3d-editor-row">
+          <span class="floor3d-editor-label"><?= e(staffT("កម្រាលហាង")) ?>:</span>
+          <div class="floor3d-theme-picks" id="floor3dThemePicks">
+            <button type="button" data-floor-theme="wood" class="active"><i class="th-swatch sw-wood"></i><?= e(staffT("Seoul Oak")) ?></button>
+            <button type="button" data-floor-theme="slate"><i class="th-swatch sw-slate"></i><?= e(staffT("Cyber Neon")) ?></button>
+            <button type="button" data-floor-theme="marble"><i class="th-swatch sw-marble"></i><?= e(staffT("Cloud Cream")) ?></button>
+            <button type="button" data-floor-theme="terrazzo"><i class="th-swatch sw-terrazzo"></i><?= e(staffT("Pastel Tile")) ?></button>
+          </div>
+        </div>
+        <div class="floor3d-editor-row">
+          <span class="floor3d-editor-label"><?= e(staffT("បន្ថែមវត្ថុ")) ?>:</span>
+          <div class="floor3d-add-picks" id="floor3dAddPicks">
+            <button type="button" data-add-fixture="bar">☕ Bar</button>
+            <button type="button" data-add-fixture="entrance">🚪 <?= e(staffT("ច្រកចូល")) ?></button>
+            <button type="button" data-add-fixture="plant">🪴 <?= e(staffT("ដើមឈើ")) ?></button>
+            <button type="button" data-add-fixture="window">🪟 <?= e(staffT("បង្អួច")) ?></button>
+            <button type="button" data-add-fixture="cashier">💳 Cashier</button>
+            <button type="button" data-add-fixture="zone">🏷️ <?= e(staffT("តំបន់")) ?></button>
+          </div>
+          <div class="floor3d-editor-actions">
+            <button type="button" class="floor3d-act-btn" id="floor3dResetBtn"><?= e(staffT("លំនាំដើម")) ?></button>
+            <button type="button" class="floor3d-act-btn" id="floor3dCancelBtn"><?= e(staffT("បោះបង់")) ?></button>
+            <button type="button" class="floor3d-act-btn primary" id="floor3dSaveBtn">✓ <?= e(staffT("រក្សាទុកប្លង់")) ?></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="floor3d-viewport" id="floor3dViewport">
+        <div class="floor3d-room theme-wood" id="floor3dRoom">
+          <div class="floor3d-canvas" id="floor3dCanvas">
+            <p class="service-empty"><?= e(staffT("កំពុងទាញទិន្នន័យ...")) ?></p>
+          </div>
+        </div>
+      </div>
+      <div class="floor3d-dock" id="floor3dDock">
+        <p class="floor3d-hint"><?= e(staffT("ចុចលើតុ 3D ដើម្បីមើល Order ឬកម្ម៉ង់ជូនភ្ញៀវ")) ?></p>
+      </div>
+    </div>
+    <div class="table-board" id="tableBoard" hidden><p class="service-empty"><?= e(staffT("កំពុងទាញទិន្នន័យ...")) ?></p></div>
   </section>
 
   <section class="service-section service-orders">
@@ -80,6 +147,54 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
   <?php endif; ?>
 </main>
 <div class="service-toast" id="toast" role="status" hidden></div>
+
+<dialog class="staff-modal" id="menuAvailModal" aria-labelledby="menuAvailTitle">
+  <div class="staff-modal-head">
+    <div><h2 id="menuAvailTitle"><?= e(staffT("បិទ/បើកមុខទំនិញ")) ?></h2><p><?= e(staffT("ចុចបិទភ្លាមៗពេលមុខទំនិញអស់បណ្ដោះអាសន្ន")) ?></p></div>
+    <button type="button" class="staff-modal-close" data-close-modal="menuAvailModal" data-ui-icon="x" aria-label="<?= e(staffT("បិទ")) ?>"></button>
+  </div>
+  <div class="staff-modal-toolbar">
+    <input type="search" id="availSearch" class="staff-modal-input" placeholder="<?= e(staffT("ស្វែងរកមុខទំនិញ...")) ?>" autocomplete="off">
+    <div class="staff-modal-tabs" id="availFilterTabs">
+      <button type="button" class="active" data-avail-filter="ALL"><?= e(staffT("ទាំងអស់")) ?></button>
+      <button type="button" data-avail-filter="OUT"><?= e(staffT("អស់ស្តុក")) ?></button>
+    </div>
+  </div>
+  <div class="staff-modal-body" id="availList"><p class="service-empty"><?= e(staffT("កំពុងទាញទិន្នន័យ...")) ?></p></div>
+</dialog>
+
+<?php if (!$kitchen): ?>
+<dialog class="staff-modal staff-modal-wide" id="staffOrderModal" aria-labelledby="staffOrderTitle">
+  <div class="staff-modal-head">
+    <div><h2 id="staffOrderTitle"><?= e(staffT("កម្ម៉ង់ឱ្យតុ")) ?></h2><p><?= e(staffT("ជួយកត់ Order ជូនភ្ញៀវផ្ទាល់")) ?></p></div>
+    <button type="button" class="staff-modal-close" data-close-modal="staffOrderModal" data-ui-icon="x" aria-label="<?= e(staffT("បិទ")) ?>"></button>
+  </div>
+  <div class="staff-modal-toolbar staff-order-toolbar">
+    <label class="staff-table-picker"><span><?= e(staffT("តុ")) ?></span><select id="staffOrderTable" class="staff-modal-input"></select></label>
+    <input type="search" id="staffOrderSearch" class="staff-modal-input" placeholder="<?= e(staffT("ស្វែងរកមុខទំនិញ...")) ?>" autocomplete="off">
+  </div>
+  <div class="staff-category-strip" id="staffOrderCategories"></div>
+  <div class="staff-modal-body staff-order-body">
+    <div class="staff-menu-list" id="staffOrderMenu"><p class="service-empty"><?= e(staffT("កំពុងទាញទិន្នន័យ...")) ?></p></div>
+    <aside class="staff-cart-panel">
+      <div class="staff-cart-head"><strong><?= e(staffT("បញ្ជីកម្ម៉ង់")) ?></strong><span id="staffCartCount">0</span></div>
+      <div class="staff-cart-items" id="staffCartItems"><p class="service-empty"><?= e(staffT("មិនទាន់មានមុខទំនិញទេ")) ?></p></div>
+      <div class="staff-order-extras">
+        <label class="staff-takeaway-check"><input type="checkbox" id="staffOrderTakeaway"> <span><?= e(staffT("ខ្ចប់ទៅផ្ទះ (Takeaway)")) ?></span></label>
+        <input type="text" id="staffOrderNote" class="staff-modal-input" maxlength="480" placeholder="<?= e(staffT("កំណត់ចំណាំ Order (ស្រេចចិត្ត)...")) ?>">
+      </div>
+    </aside>
+  </div>
+  <div class="staff-modal-foot">
+    <div class="staff-order-total"><span><?= e(staffT("សរុប")) ?></span><strong id="staffCartTotal">$0.00</strong></div>
+    <div class="staff-modal-foot-actions">
+      <button type="button" class="service-control" data-close-modal="staffOrderModal"><?= e(staffT("បោះបង់")) ?></button>
+      <button type="button" class="service-control service-control-primary" id="staffSubmitOrderBtn" disabled data-ui-icon="check"><?= e(staffT("បញ្ជូន Order")) ?></button>
+    </div>
+  </div>
+</dialog>
+<?php endif; ?>
+
 <script>
 window.SERVICE_CONFIG = <?= json_encode(['currency'=>APP_CURRENCY,'csrfToken'=>csrfToken(),'mode'=>$kitchen?'kitchen':'service'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>

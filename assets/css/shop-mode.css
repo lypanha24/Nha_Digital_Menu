@@ -28,6 +28,17 @@ html[data-shop-mode="dark"] .customer-app .featured-dot.active{background:var(--
 html[data-shop-mode="dark"] .customer-app .customer-clear-cart{background:#412328;border-color:#7f3b43;color:#ffb4ad}
 html[data-shop-mode="dark"] .customer-app .customer-clear-cart.is-confirming{background:#dc2626;border-color:#dc2626;color:#fff}
 html[data-shop-mode="dark"] .customer-app .customer-text-action.is-danger{color:#ff9c98}
+html[data-shop-mode="dark"] .customer-app :is(.history-order-card,.quick-note-chip,.history-reorder-btn){background:var(--mode-panel);color:var(--mode-text);border-color:var(--mode-line)}
+html[data-shop-mode="dark"] .customer-app :is(.order-type-switch,.history-order-footer){background:var(--mode-raised);border-color:var(--mode-line)}
+html[data-shop-mode="dark"] .customer-app :is(.order-type-btn.selected,.quick-note-chip.active){background:var(--mode-panel);color:var(--mode-accent);border-color:var(--mode-accent)}
+html[data-shop-mode="dark"] .customer-app .history-reorder-btn{color:var(--mode-accent)}
+html[data-shop-mode="dark"] .customer-app .cute-status-stage{background:radial-gradient(circle at 20% 20%, #2a2438, #1e293b 60%, #1a2535 100%);border-color:var(--mode-line)}
+html[data-shop-mode="dark"] .customer-app .genz-live-pill,html[data-shop-mode="dark"] .customer-app .genz-speech-bubble,html[data-shop-mode="dark"] .customer-app .genz-react-btn{background:var(--mode-panel);color:var(--mode-text);border-color:var(--mode-line)}
+html[data-shop-mode="dark"] .customer-app .genz-timer-pill{background:rgb(255 255 255 / 12%);color:var(--mode-text)}
+html[data-shop-mode="dark"] .customer-app .genz-aura{opacity:.22}
+html[data-shop-mode="dark"] .customer-app .genz-speech-bubble::after{background:var(--mode-panel)}
+html[data-shop-mode="dark"] .customer-app .genz-tap-hint{color:var(--mode-muted)}
+html[data-shop-mode="dark"] .customer-app .genz-progress-track{background:rgb(255 255 255 / 14%)}
 html[data-shop-mode="dark"] .customer-app .summary-tile.due,html[data-shop-mode="dark"] .customer-app :is(.timeline-step.active,.timeline-step.complete) .timeline-dot{background:var(--customer-primary);color:#fff}
 /* Cashier and receipt workspace. */
 html[data-shop-mode="dark"] .cashier-app{--cash-bg:var(--mode-bg);--cash-panel:var(--mode-panel);--cash-line:var(--mode-line);--cash-ink:var(--mode-text);--cash-muted:var(--mode-muted);--cash-brand:var(--shop-primary,#69492a);--cash-accent:var(--mode-accent)}

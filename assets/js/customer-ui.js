@@ -31,6 +31,9 @@
       history_limit:'បង្ហាញ Order ថ្មីៗរហូតដល់ 100។', more:'មើលបន្ថែម', continue_order:'កម្ម៉ង់ឥឡូវ',
       clear_search:'លុបការស្វែងរក', active_orders_count:'Order កំពុងដំណើរការ', track_order:'តាមដាន', customize:'ជ្រើសរើស', in_cart:'ក្នុងកន្ត្រក',
       clear_cart:'សម្អាតទាំងអស់', confirm_clear_cart:'បញ្ជាក់លុប?', cart_cleared:'បានសម្អាតកន្ត្រករួចរាល់',
+      dine_in:'ញ៉ាំនៅហាង', takeaway:'ខ្ចប់ទៅផ្ទះ', order_again:'កម្ម៉ង់ម្ដងទៀត',
+      reorder_added:'បានដាក់មុខទំនិញចូលកន្ត្រកវិញហើយ!', reorder_partial:'បានដាក់មុខទំនិញដែលមានលក់ចូលកន្ត្រក (ខ្លះអស់ស្តុក)',
+      reorder_unavailable:'មុខទំនិញក្នុង Order នេះអស់ស្តុក ឬលែងមានលក់ហើយ',
     },
     en: {
       menu_title:'Menu', loading:'Loading...', nav_menu:'Menu', nav_cart:'Cart', nav_orders:'Orders', nav_service:'Service',
@@ -62,6 +65,9 @@
       history_limit:'Showing up to 100 recent orders.', more:'View more', continue_order:'Order now',
       clear_search:'Clear search', active_orders_count:'active orders', track_order:'Track', customize:'Customize', in_cart:'in cart',
       clear_cart:'Clear all', confirm_clear_cart:'Confirm clear?', cart_cleared:'Cart cleared',
+      dine_in:'Dine-in', takeaway:'Takeaway', order_again:'Order again',
+      reorder_added:'Items added to your cart!', reorder_partial:'Available items added to cart (some sold out)',
+      reorder_unavailable:'Items from this order are no longer available',
     }
   };
   const memory = {};

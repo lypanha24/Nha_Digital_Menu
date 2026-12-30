@@ -78,6 +78,11 @@ unset($_SESSION['customer_scan_welcome']);
   </div>
   <div class="customer-sheet-body">
     <div id="cartItemsList"></div>
+    <div class="order-type-switch" id="orderTypeSwitch" role="radiogroup" aria-label="Order type">
+      <button type="button" class="order-type-btn selected" data-order-type="DINE_IN" aria-pressed="true" data-ui-icon="utensils"><span data-i18n="dine_in">ញ៉ាំនៅហាង</span></button>
+      <button type="button" class="order-type-btn" data-order-type="TAKEAWAY" aria-pressed="false" data-ui-icon="shopping-cart"><span data-i18n="takeaway">ខ្ចប់ទៅផ្ទះ</span></button>
+    </div>
+    <div class="quick-note-chips" id="orderQuickNotes" aria-label="Quick order notes"></div>
     <label class="customer-field" for="orderNote"><span data-i18n="order_note_label">កំណត់ចំណាំ Order</span>
       <textarea id="orderNote" rows="2" maxlength="500" data-i18n-placeholder="order_note_placeholder" placeholder="កំណត់ចំណាំបន្ថែម..."></textarea>
     </label>

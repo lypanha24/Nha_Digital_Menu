@@ -33,7 +33,7 @@ if (!$order) {
 }
 
 $itemsStmt = $pdo->prepare(
-    'SELECT item_name_km, item_name_en, unit_price, quantity, item_note, options_json, subtotal
+    'SELECT menu_item_id, item_name_km, item_name_en, unit_price, quantity, item_note, options_json, subtotal
      FROM order_items WHERE order_id = ? ORDER BY id ASC'
 );
 $itemsStmt->execute([$order['id']]);

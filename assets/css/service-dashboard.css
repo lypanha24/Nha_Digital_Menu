@@ -208,3 +208,531 @@
   .print-actions { display:none!important; }
   .print-paper { box-shadow:none; border:0; width:74mm; padding:0; margin:0; }
 }
+
+/* Staff Quick Order & Menu Availability Modals */
+.service-control-primary { background:var(--shop-primary,#79502e)!important; color:#fff!important; border-color:var(--shop-primary,#79502e)!important; }
+.table-card-actions { display:grid; gap:7px; padding:0 10px 10px; }
+.table-card-actions .table-action { width:100%; min-width:0; margin:0; padding:8px 10px; border:1px solid var(--svc-border,#334155); border-radius:9px; font-size:12px; line-height:1.3; white-space:nowrap; }
+.table-order-btn { width:100%; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:8px 10px; border:1px solid var(--shop-primary,#79502e); border-radius:9px; background:var(--shop-primary,#79502e); color:#fff; font-size:12px; font-weight:700; line-height:1.3; cursor:pointer; }
+.staff-modal { position:fixed; margin:auto; padding:0; width:min(560px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 32px); border:1px solid var(--svc-border,#334155); border-radius:18px; background:var(--svc-surface,#1e293b); color:var(--svc-text,#f8fafc); overflow:hidden; box-shadow:0 24px 60px rgb(0 0 0 / 45%); }
+.staff-modal.staff-modal-wide { width:min(920px,calc(100vw - 24px)); }
+.staff-modal[open] { display:flex; flex-direction:column; }
+.staff-modal::backdrop { background:rgb(15 23 42 / 64%); backdrop-filter:blur(3px); }
+.staff-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--svc-border,#334155); }
+.staff-modal-head h2 { font-size:18px; font-weight:800; margin:0; }
+.staff-modal-head p { font-size:12px; color:var(--svc-muted,#94a3b8); margin:2px 0 0; }
+.staff-modal-close { width:36px; height:36px; border:1px solid var(--svc-border,#334155); border-radius:10px; background:transparent; color:var(--svc-text,#f8fafc); display:grid; place-items:center; cursor:pointer; }
+.staff-modal-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 20px; border-bottom:1px solid var(--svc-border,#334155); }
+.staff-modal-input { flex:1; min-width:160px; padding:9px 12px; border:1px solid var(--svc-border,#334155); border-radius:10px; background:var(--svc-bg,#0f172a); color:var(--svc-text,#f8fafc); font-size:13.5px; outline:none; }
+.staff-modal-tabs { display:flex; gap:4px; background:var(--svc-bg,#0f172a); padding:3px; border-radius:10px; border:1px solid var(--svc-border,#334155); }
+.staff-modal-tabs button { border:0; background:transparent; color:var(--svc-muted,#94a3b8); padding:6px 12px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; }
+.staff-modal-tabs button.active { background:var(--shop-primary,#79502e); color:#fff; }
+.staff-modal-body { padding:14px 20px; overflow-y:auto; flex:1; min-height:0; }
+.avail-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; border:1px solid var(--svc-border,#334155); border-radius:12px; margin-bottom:8px; background:var(--svc-card,#1e293b); }
+.avail-row.is-out { opacity:.76; }
+.avail-info { min-width:0; display:grid; gap:2px; }
+.avail-info strong { font-size:14px; }
+.avail-info small { font-size:12px; color:var(--svc-muted,#94a3b8); }
+.avail-toggle { flex:none; display:inline-flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; border:0; font-size:12px; font-weight:750; cursor:pointer; }
+.avail-toggle.on { background:#16a34a26; color:#22c55e; }
+.avail-toggle.off { background:#dc262626; color:#f87171; }
+html[data-shop-mode="light"] .avail-toggle.on { background:#dcfce7; color:#15803d; }
+html[data-shop-mode="light"] .avail-toggle.off { background:#fee2e2; color:#b91c1c; }
+.staff-table-picker { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; }
+.staff-table-picker select { min-width:170px; }
+.staff-category-strip { display:flex; gap:7px; overflow-x:auto; padding:10px 20px; border-bottom:1px solid var(--svc-border,#334155); scrollbar-width:none; }
+.staff-category-strip::-webkit-scrollbar { display:none; }
+.staff-cat-pill { flex:none; padding:6px 12px; border-radius:999px; border:1px solid var(--svc-border,#334155); background:transparent; color:var(--svc-text,#f8fafc); font-size:12px; font-weight:700; cursor:pointer; }
+.staff-cat-pill.active { background:var(--shop-primary,#79502e); border-color:var(--shop-primary,#79502e); color:#fff; }
+.staff-order-body { display:grid; grid-template-columns:1.25fr .95fr; gap:16px; }
+.staff-menu-list { display:grid; gap:8px; align-content:start; }
+.staff-menu-card { border:1px solid var(--svc-border,#334155); border-radius:12px; padding:10px 12px; background:var(--svc-card,#1e293b); }
+.staff-menu-card.is-out { opacity:.55; }
+.staff-menu-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.staff-menu-info { display:grid; gap:2px; min-width:0; }
+.staff-menu-info strong { font-size:13.5px; }
+.staff-menu-info span { font-size:12px; color:var(--svc-muted,#94a3b8); }
+.staff-add-btn { flex:none; min-width:34px; height:34px; padding:0 11px; border:0; border-radius:9px; background:var(--shop-primary,#79502e); color:#fff; font-weight:800; font-size:13px; cursor:pointer; }
+.staff-add-btn:disabled { opacity:.45; cursor:default; }
+.staff-option-box { margin-top:10px; padding-top:10px; border-top:1px dashed var(--svc-border,#334155); display:grid; gap:8px; }
+.staff-option-row { display:grid; gap:5px; }
+.staff-option-label { font-size:11.5px; font-weight:700; color:var(--svc-muted,#94a3b8); }
+.staff-option-chips { display:flex; flex-wrap:wrap; gap:5px; }
+.staff-opt-chip { padding:4px 9px; border-radius:8px; border:1px solid var(--svc-border,#334155); background:transparent; color:var(--svc-text,#f8fafc); font-size:11.5px; font-weight:650; cursor:pointer; }
+.staff-opt-chip.active { background:var(--shop-primary,#79502e); border-color:var(--shop-primary,#79502e); color:#fff; }
+.staff-opt-confirm { justify-self:end; }
+.staff-cart-panel { display:flex; flex-direction:column; gap:10px; border:1px solid var(--svc-border,#334155); border-radius:14px; padding:12px; background:var(--svc-bg,#0f172a); min-height:220px; }
+.staff-cart-head { display:flex; justify-content:space-between; align-items:center; font-size:14px; padding-bottom:8px; border-bottom:1px solid var(--svc-border,#334155); }
+.staff-cart-head span { padding:2px 8px; border-radius:999px; background:var(--shop-primary,#79502e); color:#fff; font-size:12px; font-weight:800; }
+.staff-cart-items { display:grid; gap:8px; align-content:start; flex:1; }
+.staff-cart-line { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px dashed var(--svc-border,#334155); }
+.staff-cart-info { display:grid; gap:2px; min-width:0; }
+.staff-cart-info strong { font-size:13px; }
+.staff-cart-info small { font-size:11px; color:var(--svc-muted,#94a3b8); }
+.staff-cart-controls { display:flex; align-items:center; gap:6px; flex:none; font-size:12.5px; }
+.staff-qty-btn { width:26px; height:26px; border:1px solid var(--svc-border,#334155); border-radius:7px; background:var(--svc-surface,#1e293b); color:var(--svc-text,#f8fafc); font-weight:800; cursor:pointer; }
+.staff-order-extras { display:grid; gap:8px; padding-top:8px; border-top:1px solid var(--svc-border,#334155); }
+.staff-takeaway-check { display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; cursor:pointer; }
+.staff-modal-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; border-top:1px solid var(--svc-border,#334155); }
+.staff-order-total { display:flex; align-items:baseline; gap:8px; }
+.staff-order-total strong { font-size:20px; color:var(--svc-gold,#f59e0b); }
+.staff-modal-foot-actions { display:flex; gap:8px; }
+@media(max-width:720px) {
+  .staff-order-body { grid-template-columns:1fr; }
+}
+
+/* Interactive Modern Gen Z 3D Cafe Floor Studio */
+.table-view-switch {
+  display:inline-flex; padding:3px; gap:3px; border-radius:999px;
+  background:color-mix(in srgb, var(--svc-surface,#1e293b) 85%, transparent);
+  border:1px solid color-mix(in srgb, var(--svc-border,#334155) 80%, #a855f7 20%);
+  backdrop-filter:blur(10px);
+}
+.table-view-switch button {
+  border:0; background:transparent; color:var(--svc-muted,#94a3b8);
+  padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800;
+  cursor:pointer; transition:all .22s cubic-bezier(.22,1,.36,1);
+}
+.table-view-switch button.active {
+  background:linear-gradient(135deg, var(--shop-primary,#79502e), color-mix(in srgb, var(--shop-primary,#79502e) 70%, #f59e0b));
+  color:#fff; box-shadow:0 4px 14px color-mix(in srgb, var(--shop-primary,#79502e) 45%, transparent);
+}
+
+.floor3d-shell {
+  position:relative; background:var(--svc-surface,#182235);
+  border:1px solid color-mix(in srgb, var(--svc-border,#334155) 85%, #fff 10%);
+  border-radius:22px; overflow:hidden;
+  box-shadow:0 18px 44px rgb(0 0 0 / 26%);
+}
+.floor3d-bar {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+  padding:11px 16px; border-bottom:1px solid color-mix(in srgb, var(--svc-border,#334155) 70%, transparent);
+  background:color-mix(in srgb, var(--svc-surface,#182235) 82%, transparent);
+  backdrop-filter:blur(12px); font-size:11.5px; color:var(--svc-muted,#94a3b8);
+}
+.floor3d-legend { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-weight:700; }
+.floor3d-legend span {
+  display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px;
+  background:color-mix(in srgb, var(--svc-bg,#0f172a) 55%, transparent);
+  border:1px solid color-mix(in srgb, var(--svc-border,#334155) 65%, transparent);
+}
+.lg-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.lg-free { background:#34d399; box-shadow:0 0 10px #34d399; }
+.lg-busy { background:#38bdf8; box-shadow:0 0 10px #38bdf8; }
+.lg-alert { background:#fb7185; box-shadow:0 0 10px #fb7185; animation:lg-pulse 1.6s ease-in-out infinite; }
+@keyframes lg-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.35);opacity:.75} }
+
+.floor3d-bar-tools { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.floor3d-angle-btn {
+  border:1px solid color-mix(in srgb, var(--svc-border,#334155) 80%, transparent);
+  background:color-mix(in srgb, var(--svc-bg,#0f172a) 75%, transparent);
+  color:var(--svc-text,#f8fafc); border-radius:999px; padding:5px 11px;
+  font-size:11.5px; font-weight:800; cursor:pointer;
+  transition:all .2s cubic-bezier(.22,1,.36,1);
+}
+.floor3d-angle-btn:hover { transform:translateY(-1px); border-color:#a855f7; }
+.floor3d-angle-btn[aria-pressed="true"],
+.floor3d-angle-btn.is-active {
+  border-color:transparent;
+  background:linear-gradient(135deg, #6366f1, #a855f7);
+  color:#fff; box-shadow:0 4px 14px rgb(139 92 246 / 38%);
+}
+
+/* Gen Z Glassmorphic Editor Toolbar */
+.floor3d-editor {
+  display:grid; gap:9px; padding:12px 16px;
+  background:linear-gradient(135deg, rgb(99 102 241 / 12%), rgb(236 72 153 / 8%)), var(--svc-bg,#0f172a);
+  border-bottom:1px solid color-mix(in srgb, var(--svc-border,#334155) 75%, #a855f7 25%);
+  backdrop-filter:blur(14px);
+}
+.floor3d-editor-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.floor3d-editor-label { font-size:11.5px; font-weight:800; color:var(--svc-muted,#94a3b8); white-space:nowrap; }
+.floor3d-theme-picks,.floor3d-add-picks,.floor3d-editor-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.floor3d-editor-actions { margin-left:auto; }
+.floor3d-theme-picks button,.floor3d-add-picks button,.floor3d-act-btn {
+  display:inline-flex; align-items:center; gap:6px;
+  border:1px solid color-mix(in srgb, var(--svc-border,#334155) 85%, transparent);
+  background:color-mix(in srgb, var(--svc-surface,#1e293b) 85%, transparent);
+  color:var(--svc-text,#f8fafc); border-radius:999px; padding:5px 11px;
+  font-size:11.5px; font-weight:750; cursor:pointer;
+  transition:all .18s cubic-bezier(.22,1,.36,1);
+}
+.floor3d-theme-picks button:hover,.floor3d-add-picks button:hover,.floor3d-act-btn:hover {
+  border-color:#a855f7; transform:translateY(-1.5px);
+}
+.floor3d-theme-picks button.active {
+  border-color:#f472b6;
+  background:linear-gradient(135deg, rgb(139 92 246 / 28%), rgb(236 72 153 / 22%));
+  box-shadow:0 0 0 2px rgb(244 114 182 / 22%);
+}
+.floor3d-act-btn.primary {
+  background:linear-gradient(135deg, #10b981, #06b6d4);
+  border-color:transparent; color:#fff; box-shadow:0 6px 16px rgb(16 185 129 / 35%);
+}
+.th-swatch { width:12px; height:12px; border-radius:50%; border:1.5px solid rgb(255 255 255 / 55%); }
+.sw-wood { background:linear-gradient(135deg,#f3dec2,#cfa273); }
+.sw-slate { background:linear-gradient(135deg,#6366f1,#0f172a); }
+.sw-marble { background:linear-gradient(135deg,#ffffff,#e9e3f5); }
+.sw-terrazzo { background:linear-gradient(135deg,#fde2d2,#d8b4fe); }
+
+/* 3D Ambient Diorama Viewport */
+.floor3d-viewport {
+  position:relative; padding:30px 16px 40px; overflow:hidden;
+  perspective:1150px;
+  background:
+    radial-gradient(circle at 18% 18%, rgb(139 92 246 / 20%), transparent 46%),
+    radial-gradient(circle at 84% 80%, rgb(244 114 182 / 16%), transparent 48%),
+    radial-gradient(circle at 50% 10%, rgb(56 189 248 / 12%), transparent 52%),
+    var(--svc-bg,#0f172a);
+}
+html[data-shop-mode="light"] .floor3d-viewport {
+  background:
+    radial-gradient(circle at 16% 18%, rgb(167 139 250 / 22%), transparent 48%),
+    radial-gradient(circle at 85% 82%, rgb(251 146 60 / 18%), transparent 50%),
+    radial-gradient(circle at 50% 10%, rgb(56 189 248 / 14%), transparent 55%),
+    #f3f0fa;
+}
+
+.floor3d-room {
+  position:relative; margin:0 auto; border-radius:26px;
+  border:3px solid rgb(255 255 255 / 26%);
+  box-shadow:0 14px 0 rgb(15 23 42 / 55%), 0 34px 60px rgb(0 0 0 / 38%), inset 0 2px 24px rgb(255 255 255 / 16%);
+  transform:rotateX(28deg) rotateZ(-3deg) scale(.96);
+  transform-style:preserve-3d;
+  transition:transform .58s cubic-bezier(.22,1,.36,1), box-shadow .45s ease;
+  will-change:transform;
+}
+.floor3d-viewport.is-flat .floor3d-room {
+  transform:rotateX(0deg) rotateZ(0deg) scale(1);
+  box-shadow:0 6px 0 rgb(15 23 42 / 35%), 0 18px 34px rgb(0 0 0 / 24%), inset 0 2px 16px rgb(255 255 255 / 16%);
+}
+
+/* 4 Gen Z Aesthetic Floor Themes */
+.floor3d-room.theme-wood {
+  border-color:#e5d3bc;
+  box-shadow:0 14px 0 #b89872, 0 34px 56px rgb(92 61 32 / 30%), inset 0 2px 24px rgb(255 255 255 / 45%);
+  background:
+    linear-gradient(120deg, rgb(255 255 255 / 26%) 0%, transparent 32%, transparent 66%, rgb(255 247 224 / 20%) 100%),
+    repeating-linear-gradient(0deg, rgb(120 82 48 / 11%) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 14%) 0 1px, transparent 1px 92px),
+    linear-gradient(155deg, #f0dec6 0%, #dfc29e 55%, #cda980 100%);
+}
+.floor3d-room.theme-slate {
+  border-color:rgb(139 92 246 / 52%);
+  box-shadow:0 14px 0 #090d1a, 0 0 42px rgb(139 92 246 / 24%), 0 34px 60px rgb(0 0 0 / 55%), inset 0 2px 22px rgb(139 92 246 / 14%);
+  background:
+    linear-gradient(90deg, rgb(167 139 250 / 10%) 1px, transparent 1px) 0 0 / 34px 34px,
+    linear-gradient(rgb(56 189 248 / 10%) 1px, transparent 1px) 0 0 / 34px 34px,
+    radial-gradient(circle at 25% 20%, rgb(139 92 246 / 22%), transparent 50%),
+    radial-gradient(circle at 80% 80%, rgb(236 72 153 / 18%), transparent 50%),
+    linear-gradient(155deg, #171c33 0%, #0f1326 55%, #090c1a 100%);
+}
+.floor3d-room.theme-marble {
+  border-color:#e9e4f0;
+  box-shadow:0 14px 0 #cfc7db, 0 32px 54px rgb(71 60 95 / 22%), inset 0 2px 24px rgb(255 255 255 / 85%);
+  background:
+    linear-gradient(125deg, transparent 18%, rgb(196 181 253 / 22%) 22%, transparent 26%, transparent 60%, rgb(251 207 232 / 22%) 64%, transparent 69%),
+    linear-gradient(90deg, rgb(148 163 184 / 9%) 1px, transparent 1px) 0 0 / 46px 46px,
+    linear-gradient(rgb(148 163 184 / 9%) 1px, transparent 1px) 0 0 / 46px 46px,
+    linear-gradient(155deg, #ffffff 0%, #f8f5fc 52%, #f0ebf8 100%);
+}
+.floor3d-room.theme-terrazzo {
+  border-color:#f3d5c3;
+  box-shadow:0 14px 0 #d5a992, 0 32px 52px rgb(130 74 52 / 24%), inset 0 2px 22px rgb(255 255 255 / 55%);
+  background:
+    radial-gradient(circle at 18% 22%, rgb(244 114 182 / 34%) 2.5px, transparent 3px) 0 0 / 36px 36px,
+    radial-gradient(circle at 74% 66%, rgb(139 92 246 / 28%) 2.2px, transparent 2.8px) 0 0 / 32px 32px,
+    radial-gradient(circle at 46% 80%, rgb(52 211 153 / 34%) 2px, transparent 2.6px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgb(255 255 255 / 32%) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(rgb(255 255 255 / 32%) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(155deg, #fff4ec 0%, #fbe4d6 55%, #f6d7c7 100%);
+}
+
+/* Drafting Grid Overlay in Edit Mode */
+.floor3d-room.is-editing::before {
+  content:""; position:absolute; inset:0; border-radius:23px; pointer-events:none; z-index:0;
+  background-image:radial-gradient(circle, rgb(139 92 246 / 45%) 1.3px, transparent 1.5px);
+  background-size:20px 20px;
+}
+
+.floor3d-canvas {
+  position:relative; width:100%; height:420px;
+  transform-style:preserve-3d; user-select:none; touch-action:none;
+}
+
+/* Full-width 3D Floor View */
+.service-workspace.is-3d-full { grid-template-columns:1fr; }
+.floor3d-shell.is-full .floor3d-viewport { padding:42px 30px 54px; perspective:1350px; }
+.floor3d-shell.is-full .floor3d-room {
+  max-width:1180px;
+  transform:rotateX(26deg) rotateZ(-2deg) scale(.98);
+}
+.floor3d-shell.is-full .floor3d-viewport.is-flat .floor3d-room { transform:rotateX(0deg) rotateZ(0deg) scale(1); }
+.floor3d-shell.is-full .floor3d-canvas { height:550px; }
+.floor3d-shell.is-full .t3d-slot { --t3d-scale:1.18; }
+.floor3d-shell.is-full .fx3d-item { --fx-scale:1.16; }
+.floor3d-shell.is-full .floor3d-dock { padding:14px 22px; }
+.floor3d-shell.is-full .floor3d-dock-actions { flex:0 1 auto; min-width:280px; }
+
+/* 3D Modern Cafe Fixtures (Neon Bar, Minimalist Plants, Sunlit Windows, Glass Zones) */
+.fx3d-item {
+  --fx-scale:1; --fx-rot:0deg;
+  position:absolute; transform-style:preserve-3d; z-index:2;
+  transform:translate(-50%,-50%) scale(var(--fx-scale)) rotate(var(--fx-rot)) translateZ(6px);
+  transition:transform .3s cubic-bezier(.22,1,.36,1), filter .2s ease;
+}
+.fx3d-item.is-rot90 { --fx-rot:90deg; }
+.floor3d-room.is-editing .fx3d-item { cursor:grab; }
+.fx3d-item.is-dragging {
+  cursor:grabbing!important; transition:none!important; z-index:30!important;
+  transform:translate(-50%,-50%) scale(calc(var(--fx-scale) * 1.08)) rotate(var(--fx-rot)) translateZ(24px);
+  filter:drop-shadow(0 18px 22px rgb(0 0 0 / 38%));
+}
+.fx3d-item.is-edit-selected { outline:2px dashed #f472b6; outline-offset:6px; border-radius:14px; z-index:18; }
+
+.fx3d-counter-top {
+  display:inline-flex; align-items:center; gap:9px; padding:8px 24px; border-radius:999px;
+  background:linear-gradient(135deg, #27272a, #18181b); color:#fef3c7;
+  border:2px solid rgb(251 191 36 / 70%); font-size:10.5px; font-weight:850; letter-spacing:.09em; white-space:nowrap;
+  box-shadow:0 8px 0 #09090b, 0 0 22px rgb(251 191 36 / 34%), 0 16px 24px rgb(0 0 0 / 36%);
+}
+.fx3d-espresso {
+  width:15px; height:12px; border-radius:4px; display:inline-block;
+  background:linear-gradient(180deg, #f8fafc, #cbd5e1); border:1px solid #64748b;
+  box-shadow:0 2px 0 #1e293b, 0 0 8px rgb(56 189 248 / 55%);
+}
+.fx3d-cashier-top {
+  display:inline-flex; align-items:center; padding:7px 16px; border-radius:999px;
+  background:linear-gradient(135deg, #4f46e5, #7c3aed); color:#fff;
+  border:1.5px solid rgb(255 255 255 / 45%); font-size:10.5px; font-weight:800; white-space:nowrap;
+  box-shadow:0 7px 0 #312e81, 0 0 20px rgb(124 58 237 / 42%), 0 14px 20px rgb(0 0 0 / 30%);
+}
+.fx3d-mat {
+  display:inline-block; padding:5px 18px; border-radius:999px;
+  background:rgb(15 23 42 / 78%); color:#f8fafc;
+  border:1.5px solid rgb(255 255 255 / 35%); font-size:9.5px; font-weight:850; letter-spacing:.12em; white-space:nowrap;
+  backdrop-filter:blur(8px);
+  box-shadow:0 3px 0 rgb(15 23 42 / 55%), 0 8px 14px rgb(0 0 0 / 24%);
+}
+.fx-zone .fx3d-label {
+  display:inline-block; padding:5px 14px; border-radius:999px;
+  background:linear-gradient(135deg, rgb(139 92 246 / 82%), rgb(236 72 153 / 78%)); color:#fff;
+  border:1.5px solid rgb(255 255 255 / 55%); font-size:10px; font-weight:850; letter-spacing:.08em; white-space:nowrap;
+  box-shadow:0 4px 14px rgb(139 92 246 / 35%);
+}
+.fx3d-window-glass {
+  position:relative; display:block; width:100px; height:10px; border-radius:999px;
+  background:linear-gradient(90deg, #bae6fd, #ffffff, #bae6fd);
+  border:1.5px solid #38bdf8;
+  box-shadow:0 4px 0 #0284c7, 0 0 24px rgb(56 189 248 / 70%);
+}
+.fx3d-window-glass::after {
+  content:""; position:absolute; top:10px; left:6px; right:6px; height:32px; pointer-events:none;
+  background:linear-gradient(180deg, rgb(255 255 255 / 34%), transparent);
+  clip-path:polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+}
+.fx3d-plant-pot {
+  position:relative; display:block; width:30px; height:30px; border-radius:50%;
+  background:radial-gradient(circle at 32% 32%, #ffffff, #e2e8f0);
+  border:2px solid #cbd5e1;
+  box-shadow:0 6px 0 #94a3b8, 0 12px 16px rgb(0 0 0 / 28%);
+}
+.fx3d-leaf {
+  position:absolute; width:17px; height:10px; border-radius:999px 0 999px 0;
+  background:linear-gradient(135deg, #6ee7b7, #059669);
+  box-shadow:0 2px 5px rgb(0 0 0 / 22%);
+}
+.fx3d-leaf.l1 { top:-6px; left:6px; transform:rotate(-22deg); }
+.fx3d-leaf.l2 { bottom:-4px; right:4px; transform:rotate(155deg); }
+.fx3d-leaf.l3 { top:8px; left:-7px; transform:rotate(-108deg); background:linear-gradient(135deg, #a7f3d0, #10b981); }
+.fx3d-leaf.l4 { top:6px; right:-7px; transform:rotate(64deg); background:linear-gradient(135deg, #34d399, #047857); }
+
+/* 3D Modern Minimalist Tables & Cushioned Stools */
+.t3d-slot {
+  --t3d-scale:1; --t3d-rot:0deg; --t3d-lift:0px; --t3d-z:8px;
+  position:absolute; width:116px; height:90px; border:0; padding:0; background:transparent;
+  cursor:pointer; display:grid; place-items:center; transform-style:preserve-3d; z-index:5;
+  transform:translate(-50%,-50%) scale(var(--t3d-scale)) rotate(var(--t3d-rot)) translate3d(0, var(--t3d-lift), var(--t3d-z));
+  transition:transform .32s cubic-bezier(.34,1.56,.64,1), filter .22s ease;
+}
+.t3d-slot.shape-wide { width:170px; height:94px; }
+.t3d-slot.shape-round { width:106px; height:88px; }
+.t3d-slot.is-rot90 { --t3d-rot:90deg; }
+.t3d-slot:hover { --t3d-lift:-7px; --t3d-z:18px; z-index:12; }
+.t3d-slot.is-selected { --t3d-lift:-10px; --t3d-z:24px; z-index:16; }
+.t3d-slot.state-disabled { opacity:.45; }
+.floor3d-room.is-editing .t3d-slot { cursor:grab; }
+.t3d-slot.is-dragging {
+  cursor:grabbing!important; transition:none!important; z-index:35!important;
+  --t3d-lift:-12px; --t3d-z:30px;
+}
+.t3d-slot.is-edit-selected .t3d-body {
+  border-color:#f472b6!important;
+  box-shadow:0 10px 0 #9d174d, 0 0 0 4px rgb(244 114 182 / 40%), 0 18px 26px rgb(0 0 0 / 35%)!important;
+}
+
+.t3d-shadow {
+  position:absolute; inset:14px 12px 5px; border-radius:20px;
+  background:rgb(15 23 42 / 34%); filter:blur(11px); transform:translateZ(-5px);
+  transition:transform .3s ease, opacity .3s ease;
+}
+.t3d-slot.shape-round .t3d-shadow { border-radius:50%; }
+.t3d-slot:hover .t3d-shadow,.t3d-slot.is-selected .t3d-shadow { transform:translate3d(0, 12px, -5px) scale(1.1); opacity:.48; }
+
+/* Plush Minimalist Cafe Chairs */
+.t3d-chairs { position:absolute; inset:0; pointer-events:none; transform-style:preserve-3d; }
+.t3d-chair {
+  position:absolute; width:24px; height:12px; border-radius:999px;
+  background:linear-gradient(180deg, #94a3b8, #64748b);
+  border:1.5px solid rgb(255 255 255 / 40%);
+  box-shadow:0 4px 0 #334155, 0 7px 10px rgb(0 0 0 / 24%);
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1), background .25s ease;
+}
+.t3d-slot.state-free .t3d-chair {
+  background:linear-gradient(180deg, #6ee7b7, #10b981);
+  box-shadow:0 4px 0 #047857, 0 7px 10px rgb(16 185 129 / 26%);
+}
+.t3d-slot.state-occupied .t3d-chair {
+  background:linear-gradient(180deg, #7dd3fc, #3b82f6);
+  box-shadow:0 4px 0 #1d4ed8, 0 7px 10px rgb(59 130 246 / 28%);
+}
+.t3d-chair.pos-top { top:2px; left:50%; transform:translateX(-50%); }
+.t3d-chair.pos-bottom { bottom:2px; left:50%; transform:translateX(-50%); }
+.t3d-chair.pos-left { left:3px; top:50%; width:12px; height:24px; transform:translateY(-50%); }
+.t3d-chair.pos-right { right:3px; top:50%; width:12px; height:24px; transform:translateY(-50%); }
+.t3d-chair.pos-top-1 { top:2px; left:24%; transform:translateX(-50%); }
+.t3d-chair.pos-top-2 { top:2px; left:76%; transform:translateX(-50%); }
+.t3d-chair.pos-top-3 { top:2px; left:50%; transform:translateX(-50%); }
+.t3d-chair.pos-bottom-1 { bottom:2px; left:24%; transform:translateX(-50%); }
+.t3d-chair.pos-bottom-2 { bottom:2px; left:76%; transform:translateX(-50%); }
+.t3d-chair.pos-bottom-3 { bottom:2px; left:50%; transform:translateX(-50%); }
+.t3d-slot:hover .t3d-chair.pos-top,.t3d-slot:hover .t3d-chair.pos-top-1,.t3d-slot:hover .t3d-chair.pos-top-2,.t3d-slot:hover .t3d-chair.pos-top-3 { transform:translateX(-50%) translateY(-2px); }
+.t3d-slot:hover .t3d-chair.pos-bottom,.t3d-slot:hover .t3d-chair.pos-bottom-1,.t3d-slot:hover .t3d-chair.pos-bottom-2,.t3d-slot:hover .t3d-chair.pos-bottom-3 { transform:translateX(-50%) translateY(2px); }
+.t3d-slot:hover .t3d-chair.pos-left { transform:translateY(-50%) translateX(-2px); }
+.t3d-slot:hover .t3d-chair.pos-right { transform:translateY(-50%) translateX(2px); }
+
+/* Glossy Modern Beveled Tabletop */
+.t3d-body {
+  position:relative; width:76px; height:56px; border-radius:16px;
+  display:grid; place-items:center; transform:translateZ(10px); overflow:hidden;
+  background:linear-gradient(155deg, #475569, #1e293b);
+  border:2px solid rgb(255 255 255 / 35%);
+  box-shadow:0 9px 0 #0f172a, 0 16px 24px rgb(0 0 0 / 32%), inset 0 2px 0 rgb(255 255 255 / 38%);
+  transition:border-color .25s ease, box-shadow .25s ease;
+}
+.t3d-body::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(135deg, rgb(255 255 255 / 28%) 0%, transparent 48%);
+}
+.t3d-slot.shape-round .t3d-body { width:66px; height:62px; border-radius:50%; }
+.t3d-slot.shape-wide .t3d-body { width:128px; height:60px; border-radius:18px; }
+
+/* Default Light/Aesthetic Tabletops (Wood, Marble, Terrazzo) */
+.t3d-slot.state-free .t3d-body {
+  background:linear-gradient(155deg, #ffffff, #dcfce7);
+  border-color:#10b981;
+  box-shadow:0 9px 0 #6ee7b7, 0 14px 22px rgb(16 185 129 / 22%), inset 0 2px 0 #fff;
+}
+.t3d-slot.state-occupied .t3d-body {
+  background:linear-gradient(155deg, #ffffff, #dbeafe);
+  border-color:#3b82f6;
+  box-shadow:0 9px 0 #93c5fd, 0 14px 22px rgb(59 130 246 / 26%), inset 0 2px 0 #fff;
+}
+
+/* Cyber Neon Dark Tabletops on Slate Floor */
+.floor3d-room.theme-slate .t3d-slot.state-free .t3d-body {
+  background:linear-gradient(155deg, #134e4a, #0f292b);
+  border-color:#34d399;
+  box-shadow:0 9px 0 #06211e, 0 0 22px rgb(52 211 153 / 34%), inset 0 1px 0 rgb(255 255 255 / 26%);
+}
+.floor3d-room.theme-slate .t3d-slot.state-occupied .t3d-body {
+  background:linear-gradient(155deg, #1e3a8a, #172554);
+  border-color:#38bdf8;
+  box-shadow:0 9px 0 #0c1738, 0 0 24px rgb(56 189 248 / 38%), inset 0 1px 0 rgb(255 255 255 / 26%);
+}
+
+.t3d-slot.has-alert .t3d-body {
+  border-color:#f43f5e!important;
+  box-shadow:0 9px 0 #9f1239, 0 0 28px rgb(244 63 94 / 62%)!important;
+}
+.t3d-slot.is-selected .t3d-body {
+  border-color:#a855f7!important;
+  box-shadow:0 10px 0 #581c87, 0 0 30px rgb(168 85 247 / 60%)!important;
+}
+
+/* Crisp Upright Table Typography */
+.t3d-top { position:relative; z-index:1; display:grid; justify-items:center; gap:1px; line-height:1.12; transition:transform .28s ease; }
+.t3d-slot.is-rot90 .t3d-top { transform:rotate(-90deg); }
+.t3d-code { font-size:14.5px; font-weight:900; color:#0f172a; letter-spacing:-.01em; }
+.t3d-seats { font-size:9.5px; font-weight:750; color:#475569; }
+.floor3d-room.theme-slate .t3d-code { color:#f8fafc; text-shadow:0 1px 4px rgb(0 0 0 / 45%); }
+.floor3d-room.theme-slate .t3d-seats { color:#cbd5e1; }
+
+/* Cute Iced Coffee & Pastry Plate Props on Occupied Tables */
+.t3d-props { position:absolute; inset:0; pointer-events:none; }
+.t3d-cup {
+  position:absolute; top:5px; right:6px; width:9px; height:9px; border-radius:50%;
+  background:#fff; border:1.5px solid #cbd5e1; box-shadow:0 2px 4px rgb(0 0 0 / 28%);
+}
+.t3d-cup::after { content:""; position:absolute; inset:1.5px; border-radius:50%; background:linear-gradient(135deg,#b45309,#78350f); }
+.t3d-plate {
+  position:absolute; bottom:5px; left:6px; width:10px; height:10px; border-radius:50%;
+  background:radial-gradient(circle, #fde68a 38%, #fff 44%); border:1px solid #cbd5e1;
+  box-shadow:0 2px 4px rgb(0 0 0 / 22%);
+}
+
+.t3d-beacon {
+  position:absolute; top:-6px; right:2px; z-index:4; transform:translateZ(26px);
+  padding:2.5px 8px; border-radius:999px; font-size:10.5px; font-weight:850;
+  background:linear-gradient(135deg, #fbbf24, #f59e0b); color:#1c1917; border:1.5px solid #fff;
+  box-shadow:0 6px 16px rgb(245 158 11 / 48%);
+  animation:t3d-beacon-bob 1.5s ease-in-out infinite;
+}
+.t3d-slot.is-rot90 .t3d-beacon { transform:translateZ(26px) rotate(-90deg); }
+.t3d-beacon.is-alert {
+  background:linear-gradient(135deg, #fb7185, #e11d48); color:#fff;
+  box-shadow:0 6px 18px rgb(225 29 72 / 55%);
+}
+@keyframes t3d-beacon-bob { 0%,100%{margin-top:0} 50%{margin-top:-5px} }
+
+/* Modern Frosted Bottom Dock & Edit Inspector */
+.floor3d-dock {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+  padding:13px 16px; border-top:1px solid color-mix(in srgb, var(--svc-border,#334155) 75%, transparent);
+  background:color-mix(in srgb, var(--svc-card,#1e293b) 88%, transparent);
+  backdrop-filter:blur(12px);
+}
+.floor3d-hint { margin:0; font-size:12.5px; color:var(--svc-muted,#94a3b8); text-align:center; width:100%; font-weight:600; }
+.floor3d-dock-info { display:grid; gap:2px; min-width:0; }
+.floor3d-dock-info strong { font-size:14.5px; color:var(--svc-text,#f8fafc); }
+.floor3d-dock-info span { font-size:12px; color:var(--svc-muted,#94a3b8); }
+.floor3d-dock-actions { display:flex; align-items:center; gap:8px; flex:1 1 200px; justify-content:flex-end; }
+.floor3d-dock-actions .table-order-btn,
+.floor3d-dock-actions .table-action { width:auto; flex:1; padding:9px 14px; border-radius:999px; border:1px solid var(--svc-border,#334155); margin:0; }
+.floor3d-dock-actions .table-order-btn { border-color:var(--shop-primary,#79502e); }
+
+.floor3d-edit-inspector { display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:flex-end; flex:1 1 220px; }
+.floor3d-insp-btn {
+  border:1px solid var(--svc-border,#334155); background:var(--svc-surface,#1e293b);
+  color:var(--svc-text,#f8fafc); border-radius:999px; padding:6px 12px; font-size:12px; font-weight:750;
+  cursor:pointer; transition:all .18s ease;
+}
+.floor3d-insp-btn:hover { transform:translateY(-1px); border-color:#a855f7; }
+.floor3d-insp-btn.active {
+  background:linear-gradient(135deg, #6366f1, #a855f7); border-color:transparent; color:#fff;
+  box-shadow:0 4px 12px rgb(139 92 246 / 38%);
+}
+.floor3d-insp-btn.danger { border-color:#fb7185; color:#fda4af; }
+.floor3d-insp-btn.danger:hover { background:#e11d48; border-color:transparent; color:#fff; }
+.floor3d-insp-input {
+  min-width:130px; max-width:185px; padding:6px 12px; border-radius:999px;
+  border:1px solid var(--svc-border,#334155); background:var(--svc-bg,#0f172a);
+  color:var(--svc-text,#f8fafc); font-size:12px; font-weight:650;
+}
+
+@media(max-width:640px) {
+  .floor3d-shell.is-full .floor3d-viewport { padding:22px 10px 30px; }
+  .floor3d-shell.is-full .floor3d-canvas { height:400px; }
+  .floor3d-shell.is-full .t3d-slot { --t3d-scale:.92; }
+  .floor3d-shell.is-full .fx3d-item { --fx-scale:.9; }
+}

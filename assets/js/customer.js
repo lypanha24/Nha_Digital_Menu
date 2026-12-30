@@ -6,10 +6,31 @@
   const storageKey = 'sauber_cart_' + cfg.tableCode;
   const requestKey = storageKey + '_request';
   const noteKey = storageKey + '_note';
+  const orderTypeKey = storageKey + '_type';
+  const reorderKey = 'sauber_reorder_' + cfg.tableCode;
   const sheets = [$('productModal'), $('cartModal'), $('serviceModal')];
   let categories = [], items = [], activeOrders = [];
   let ready = false, submitting = false, sendingAlert = false, pollingOrders = false;
   let category = 'ALL', search = '', selectedAlertType = 'CALL_STAFF';
+  let orderType = ui.storage.get(orderTypeKey) === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN';
+  const DRINK_CHIPS = [
+    {km:'បំបែកទឹកកក', en:'Separate ice'},
+    {km:'ផ្អែមតិច', en:'Less sweet'},
+    {km:'ក្ដៅ', en:'Hot'},
+    {km:'ខ្ចប់ទៅផ្ទះ', en:'Takeaway'}
+  ];
+  const FOOD_CHIPS = [
+    {km:'អត់ហឹរ', en:'No spicy'},
+    {km:'ហឹរតិច', en:'Mild spicy'},
+    {km:'អត់ស្លឹកខ្ទឹម', en:'No scallion'},
+    {km:'អត់ខ្ទឹម', en:'No garlic'},
+    {km:'ខ្ចប់ទៅផ្ទះ', en:'Takeaway'}
+  ];
+  const ORDER_CHIPS = [
+    {km:'ប្រញាប់បន្តិច', en:'Urgent'},
+    {km:'សុំស្លាបព្រា-ចង្កឹះ', en:'Need utensils'},
+    {km:'សុំទឹកជ្រលក់ថែម', en:'Extra sauce'}
+  ];
   let cart = {};
   let product = null;
   let lastCartCount = null;
@@ -724,6 +745,80 @@
     btn.textContent = t('clear_cart');
   }
 
+  function splitNoteParts(text) {
+    return String(text || '').split(/\s*[·,]\s*/).map(s => s.trim()).filter(Boolean);
+  }
+  function chipText(chip) { return ui.lang === 'en' ? chip.en : chip.km; }
+  function renderQuickChips(container, chips, getValue, setValue) {
+    if (!container) return;
+    container.replaceChildren();
+    const parts = splitNoteParts(getValue());
+    chips.forEach(chip => {
+      const label = chipText(chip);
+      const active = parts.includes(chip.km) || parts.includes(chip.en);
+      const btn = ui.text('button', 'quick-note-chip' + (active ? ' active' : ''), label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(active));
+      btn.addEventListener('click', () => {
+        const current = splitNoteParts(getValue());
+        const exists = current.includes(chip.km) || current.includes(chip.en);
+        const next = exists
+          ? current.filter(part => part !== chip.km && part !== chip.en)
+          : [...current, label];
+        setValue(next.join(' · ').slice(0, 200));
+        renderQuickChips(container, chips, getValue, setValue);
+      });
+      container.appendChild(btn);
+    });
+  }
+  function syncOrderTypeUI() {
+    document.querySelectorAll('[data-order-type]').forEach(btn => {
+      const active = btn.dataset.orderType === orderType;
+      btn.classList.toggle('selected', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+  function renderOrderQuickNotes() {
+    renderQuickChips($('orderQuickNotes'), ORDER_CHIPS, () => $('orderNote').value, value => {
+      $('orderNote').value = value;
+      ui.storage.set(noteKey, value);
+    });
+  }
+  function applyPendingReorder() {
+    const raw = ui.storage.get(reorderKey);
+    if (!raw) return false;
+    ui.storage.remove(reorderKey);
+    let saved;
+    try { saved = JSON.parse(raw); } catch { return false; }
+    if (!Array.isArray(saved) || !saved.length) return false;
+    let added = 0, skipped = 0;
+    saved.forEach(row => {
+      const item = itemById(row.id);
+      const qty = Math.min(99, Math.max(1, Number(row.qty) || 1));
+      if (!item || Number(item.is_available) !== 1) { skipped++; return; }
+      const sel = {};
+      (item.options || []).forEach(group => {
+        const matches = (row.options || []).filter(opt =>
+          opt.group_en === group.name_en || opt.group_km === group.name_km
+        );
+        if (group.multiple) {
+          sel[group.id] = group.choices
+            .filter(c => matches.some(m => m.name_en === c.name_en || m.name_km === c.name_km))
+            .map(c => c.id);
+        } else {
+          const found = group.choices.find(c => matches.some(m => m.name_en === c.name_en || m.name_km === c.name_km));
+          sel[group.id] = found ? found.id : group.default;
+        }
+      });
+      if (addLine(item, sel, qty, String(row.note || '').slice(0, 200))) added++;
+      else skipped++;
+    });
+    if (added > 0 && skipped > 0) ui.notify(t('reorder_partial'));
+    else if (added > 0) ui.notify(t('reorder_added'));
+    else ui.notify(t('reorder_unavailable'), true);
+    return added > 0;
+  }
+
   function clearEntireCart() {
     if (submitting || !cartEntries().length) return;
     const btn = $('clearCartBtn');
@@ -736,10 +831,14 @@
     }
     resetClearCartConfirm();
     cart = {};
+    orderType = 'DINE_IN';
     saveCart();
     ui.storage.remove(requestKey);
     ui.storage.remove(noteKey);
+    ui.storage.remove(orderTypeKey);
     if ($('orderNote')) $('orderNote').value = '';
+    syncOrderTypeUI();
+    renderOrderQuickNotes();
     renderCartBar();
     renderCart();
     ui.notify(t('cart_cleared'));
@@ -827,12 +926,19 @@
       fieldset.appendChild(choices);
       holder.appendChild(fieldset);
     });
+    const noteChipsWrap = ui.text('div', 'quick-note-chips');
     const noteLabel = ui.text('label','customer-field',t('item_note'));
     const note = document.createElement('textarea');
     note.rows=2; note.maxLength=200; note.placeholder=t('optional_note'); note.value=product.note;
-    note.addEventListener('input', () => { product.note = note.value; });
+    const chipsList = (item.options || []).length ? DRINK_CHIPS : FOOD_CHIPS;
+    const syncNoteChips = () => renderQuickChips(noteChipsWrap, chipsList, () => product.note, val => {
+      product.note = val;
+      note.value = val;
+    });
+    note.addEventListener('input', () => { product.note = note.value; syncNoteChips(); });
+    syncNoteChips();
     noteLabel.appendChild(note);
-    holder.appendChild(noteLabel);
+    holder.append(noteChipsWrap, noteLabel);
     $('productAddBtn').querySelector('span').textContent = t(product.editingKey ? 'update_cart' : 'add_cart');
     updateProductTotal();
   }
@@ -912,15 +1018,26 @@
     });
     renderCartBar();
   }
-  function openCart() { if (ready) { renderCart(); showSheet($('cartModal')); } }
+  function openCart() {
+    if (ready) {
+      syncOrderTypeUI();
+      renderOrderQuickNotes();
+      renderCart();
+      showSheet($('cartModal'));
+    }
+  }
 
   async function submitOrder() {
     if (submitting || !ready || !cartEntries().length) return;
     submitting = true;
     $('submitOrderBtn').disabled = true;
     $('submitOrderBtn').textContent = t('sending');
+    const rawNote = $('orderNote').value.trim();
+    const finalNote = orderType === 'TAKEAWAY'
+      ? (rawNote.startsWith('[TAKEAWAY]') ? rawNote : ('[TAKEAWAY] ' + rawNote).trim())
+      : rawNote;
     const payload = {
-      table_code:cfg.tableCode,customer_note:$('orderNote').value.trim(),
+      table_code:cfg.tableCode,customer_note:finalNote,
       items:cartEntries().map(([,line]) => {
         const item=itemById(line.id);
         const value={id:line.id,qty:line.qty,price:unitCents(item,line.options)/100,note:line.note};
@@ -939,7 +1056,7 @@
       const response=await fetch('api/place_order.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':cfg.csrfToken},body:JSON.stringify({...payload,request_key:pending.key})});
       const data=await response.json();
       if (!data.success) throw new Error(ui.message(data,'error_order'));
-      cart={};saveCart();ui.storage.remove(requestKey);ui.storage.remove(noteKey);
+      cart={};orderType='DINE_IN';saveCart();ui.storage.remove(requestKey);ui.storage.remove(noteKey);ui.storage.remove(orderTypeKey);
       location.href='order?code='+encodeURIComponent(data.order_code)+'&table='+encodeURIComponent(cfg.tableCode);
     } catch(error) {
       ui.notify(error.message || t('error_order'),true);
@@ -1013,7 +1130,14 @@
   $('cartBar').addEventListener('click', openCart);
   $('openServiceModal').addEventListener('click', () => { if (ready) showSheet($('serviceModal')); });
   $('orderNote').value = (ui.storage.get(noteKey) || '').slice(0,500);
-  $('orderNote').addEventListener('input', event => ui.storage.set(noteKey, event.target.value));
+  $('orderNote').addEventListener('input', event => { ui.storage.set(noteKey, event.target.value); renderOrderQuickNotes(); });
+  document.querySelectorAll('[data-order-type]').forEach(btn => btn.addEventListener('click', () => {
+    orderType = btn.dataset.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN';
+    ui.storage.set(orderTypeKey, orderType);
+    syncOrderTypeUI();
+  }));
+  syncOrderTypeUI();
+  renderOrderQuickNotes();
   $('submitOrderBtn').addEventListener('click', submitOrder);
   $('clearCartBtn')?.addEventListener('click', clearEntireCart);
   $('cartModal').addEventListener('close', resetClearCartConfirm);
@@ -1021,6 +1145,7 @@
   $('sendServiceBtn')?.addEventListener('click', sendServiceAlert);
   document.addEventListener('customer-language', () => {
     resetClearCartConfirm();
+    renderOrderQuickNotes();
     if (ready) { renderActiveOrders(); renderCategories(); renderMenu(); renderCartBar(); }
     if ($('cartModal').open) renderCart();
     if ($('productModal').open) renderProduct();
@@ -1064,8 +1189,16 @@
       document.body.classList.add("customer-menu-ready");
       grid.setAttribute("aria-busy","false");
       const params = new URLSearchParams(location.search);
-      if (params.get('cart') === '1') openCart();
-      if (params.get('service') === '1') showSheet($('serviceModal'));
+      if (params.get('reorder') === '1') {
+        const reordered = applyPendingReorder();
+        params.delete('reorder');
+        const nextUrl = location.pathname + (params.toString() ? '?' + params.toString() : '');
+        history.replaceState(null, '', nextUrl);
+        if (reordered) openCart();
+      } else {
+        if (params.get('cart') === '1') openCart();
+        if (params.get('service') === '1') showSheet($('serviceModal'));
+      }
     } catch(error) {
       const empty = ui.text('div','customer-empty',error.message || t('error_menu'));
       const retry = ui.text('button','customer-outline',t('retry'));
