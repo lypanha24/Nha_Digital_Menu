@@ -507,5 +507,20 @@
   "វែង": "Wide",
   "ឈ្មោះស្លាក...": "Label name...",
   "លុប": "Remove",
-  "វត្ថុតុបតែងដល់កម្រិតអតិបរមាហើយ": "Maximum number of decor items reached"
+  "វត្ថុតុបតែងដល់កម្រិតអតិបរមាហើយ": "Maximum number of decor items reached",
+  "គ្រប់គ្រងកាមេរ៉ា 3D": "3D camera controls",
+  "បង្វិលឆ្វេង": "Rotate left",
+  "បង្វិលស្ដាំ": "Rotate right",
+  "មើលពីលើ": "Tilt upward",
+  "មើលទាប": "Tilt downward",
+  "ពង្រីក": "Zoom in",
+  "កំណត់កាមេរ៉ាដើម": "Reset view",
+  "អូសដើម្បីបង្វិល 360° · រំកិលកង់ Mouse ដើម្បីពង្រីក": "Drag to rotate 360° · Scroll or pinch to zoom",
+  "ចុចលើតុដើម្បីជ្រើស • រំកិលកង់ Mouse ដើម្បីពង្រីក": "Select a table · Scroll or pinch to zoom",
+  "អូសតុ ឬវត្ថុដើម្បីផ្លាស់ទី • ចុច Save ពេលរៀបរួច": "Drag tables or decor to move • Click Save when done",
+  "ជ្រើសតុក្នុងប្លង់ 3D": "Select a table in 3D",
+  "ចុចលើតុណាមួយក្នុងបន្ទប់ 3D ដើម្បីមើលមុខម្ហូប ទទួល Order ឬកម្ម៉ង់ជូនភ្ញៀវផ្ទាល់។": "Click any 3D table to inspect items, accept orders, or take an order.",
+  "តុកំពុងមានភ្ញៀវ": "Active tables",
+  "កំពុងមានភ្ញៀវអង្គុយ": "Guests seated",
+  "មិនទាន់មាន Order សកម្មសម្រាប់តុនេះទេ។": "No active orders for this table yet."
 }

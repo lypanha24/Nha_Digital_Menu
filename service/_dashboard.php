@@ -86,8 +86,8 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
           <span class="floor3d-editor-label"><?= e(staffT("កម្រាលហាង")) ?>:</span>
           <div class="floor3d-theme-picks" id="floor3dThemePicks">
             <button type="button" data-floor-theme="wood" class="active"><i class="th-swatch sw-wood"></i><?= e(staffT("Seoul Oak")) ?></button>
-            <button type="button" data-floor-theme="slate"><i class="th-swatch sw-slate"></i><?= e(staffT("Cyber Neon")) ?></button>
             <button type="button" data-floor-theme="marble"><i class="th-swatch sw-marble"></i><?= e(staffT("Cloud Cream")) ?></button>
+            <button type="button" data-floor-theme="slate"><i class="th-swatch sw-slate"></i><?= e(staffT("Cyber Neon")) ?></button>
             <button type="button" data-floor-theme="terrazzo"><i class="th-swatch sw-terrazzo"></i><?= e(staffT("Pastel Tile")) ?></button>
           </div>
         </div>
@@ -109,12 +109,27 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
         </div>
       </div>
 
-      <div class="floor3d-viewport" id="floor3dViewport">
-        <div class="floor3d-room theme-wood" id="floor3dRoom">
-          <div class="floor3d-canvas" id="floor3dCanvas">
-            <p class="service-empty"><?= e(staffT("កំពុងទាញទិន្នន័យ...")) ?></p>
+      <div class="floor3d-body" id="floor3dBody">
+        <div class="floor3d-stage">
+          <div class="lsp-scene" id="floor3dScene">
+            <canvas id="floor3dGlCanvas" aria-label="<?= e(staffT("ស្ថានភាពតុ")) ?>"></canvas>
+            <div id="floor3dLabels" class="lsp-table-labels"></div>
+          </div>
+          <div class="lsp-camera-bar" id="floor3dCameraBar">
+            <div class="lsp-scene-tools" role="group" aria-label="<?= e(staffT("គ្រប់គ្រងកាមេរ៉ា 3D")) ?>">
+              <button type="button" id="camRotLeft" title="<?= e(staffT("បង្វិលឆ្វេង")) ?>" aria-label="<?= e(staffT("បង្វិលឆ្វេង")) ?>">↶</button>
+              <button type="button" id="camRotRight" title="<?= e(staffT("បង្វិលស្ដាំ")) ?>" aria-label="<?= e(staffT("បង្វិលស្ដាំ")) ?>">↷</button>
+              <button type="button" id="camTiltUp" title="<?= e(staffT("មើលពីលើ")) ?>" aria-label="<?= e(staffT("មើលពីលើ")) ?>">↑</button>
+              <button type="button" id="camTiltDown" title="<?= e(staffT("មើលទាប")) ?>" aria-label="<?= e(staffT("មើលទាប")) ?>">↓</button>
+              <span class="lsp-tool-sep"></span>
+              <button type="button" id="camZoomOut" title="<?= e(staffT("បង្រួម")) ?>" aria-label="<?= e(staffT("បង្រួម")) ?>">−</button>
+              <button type="button" id="camZoomIn" title="<?= e(staffT("ពង្រីក")) ?>" aria-label="<?= e(staffT("ពង្រីក")) ?>">+</button>
+              <button type="button" id="camReset" title="<?= e(staffT("កំណត់កាមេរ៉ាដើម")) ?>" aria-label="<?= e(staffT("កំណត់កាមេរ៉ាដើម")) ?>">⌂</button>
+            </div>
+            <span class="lsp-scene-hint" id="floor3dSceneHint"><?= e(staffT("អូសដើម្បីបង្វិល 360° · រំកិលកង់ Mouse ដើម្បីពង្រីក")) ?></span>
           </div>
         </div>
+        <aside class="lsp-side-detail" id="floor3dSideDetail" aria-live="polite" hidden></aside>
       </div>
       <div class="floor3d-dock" id="floor3dDock">
         <p class="floor3d-hint"><?= e(staffT("ចុចលើតុ 3D ដើម្បីមើល Order ឬកម្ម៉ង់ជូនភ្ញៀវ")) ?></p>
@@ -198,6 +213,9 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
 <script>
 window.SERVICE_CONFIG = <?= json_encode(['currency'=>APP_CURRENCY,'csrfToken'=>csrfToken(),'mode'=>$kitchen?'kitchen':'service'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
+<?php if (!$kitchen): ?>
+<script src="../assets/js/floor3d-engine.js?v=<?= filemtime($assets . 'js/floor3d-engine.js') ?>" defer></script>
+<?php endif; ?>
 <script src="../assets/js/service.js?v=<?= filemtime($assets . 'js/service.js') ?>" defer></script>
 </body>
 </html>

@@ -12,8 +12,9 @@
   let selectedTable = '', filter = 'ALL';
   let tableViewMode = '3d';
   let floor3dFlat = false;
+  let floorEngine = null;
   let floorLayout = null, floorDraft = null, floorEditMode = false, floorPreEditFlat = false;
-  let editSelected = null, floorSaving = false, dragMoved = false;
+  let editSelected = null, floorSaving = false;
   try {
     const savedView = localStorage.getItem('sauber_table_view');
     if (savedView === 'grid' || savedView === '3d' || savedView === '3d-full') tableViewMode = savedView;
@@ -171,19 +172,39 @@
     renderTables3D(groups, animated);
   }
 
-  function chairPositions(seats) {
-    const count = Math.max(2, Math.min(8, Number(seats) || 4));
-    if (count <= 2) return ['left', 'right'];
-    if (count <= 4) return ['top', 'bottom', 'left', 'right'];
-    if (count <= 6) return ['top-1', 'top-2', 'bottom-1', 'bottom-2', 'left', 'right'];
-    return ['top-1', 'top-2', 'top-3', 'bottom-1', 'bottom-2', 'bottom-3', 'left', 'right'];
-  }
-
   function defaultShapeFor(table) {
     const seats = Number(table.seats) || 4;
     if (seats <= 2) return 'round';
     if (/vip/i.test(table.table_code) || seats >= 6) return 'wide';
     return 'square';
+  }
+
+  function ensureFloorEngine() {
+    if (floorEngine || kitchen || !window.SauberFloor3D) return floorEngine;
+    const scene = $('floor3dScene');
+    const canvas = $('floor3dGlCanvas');
+    const labelsNode = $('floor3dLabels');
+    if (!scene || !canvas || !labelsNode) return null;
+    floorEngine = window.SauberFloor3D.createEngine({
+      scene,
+      canvas,
+      labels: labelsNode,
+      onSelectTable(code) {
+        if (tableViewMode === '3d-full') {
+          selectedTable = code;
+        } else {
+          selectedTable = selectedTable === code ? '' : code;
+        }
+        renderTables();
+        renderOrders();
+        syncActionAvailability();
+      },
+      onEditSelect(kind, id) {
+        editSelected = { kind, id };
+        renderTables3D(tableGroups());
+      }
+    });
+    return floorEngine;
   }
 
   function buildDefaultLayout(groups) {
@@ -195,21 +216,21 @@
       if (sh === 'wide') wides.push(g.table);
       else regulars.push({ table: g.table, shape: sh });
     });
-    const cols = regulars.length <= 2 ? 2 : regulars.length <= 4 ? 2 : 3;
+    const cols = regulars.length <= 2 ? 2 : regulars.length <= 6 ? 3 : 4;
     const rows = Math.max(1, Math.ceil(regulars.length / cols)) + (wides.length ? 1 : 0);
-    const yStart = 28, yEnd = 78;
+    const yStart = 30, yEnd = 78;
     const yStep = rows > 1 ? (yEnd - yStart) / (rows - 1) : 0;
     regulars.forEach((entry, idx) => {
       const r = Math.floor(idx / cols);
       const c = idx % cols;
       const inRow = Math.min(cols, regulars.length - r * cols);
       const x = Math.round(((c + 1) / (inRow + 1)) * 100);
-      const y = Math.round(yStart + r * yStep);
+      const y = Math.round(rows > 1 ? (yStart + r * yStep) : 52);
       tblMap[entry.table.table_code] = { x, y, shape: entry.shape, rot: 0 };
     });
     wides.forEach((t, idx) => {
       const x = Math.round(((idx + 1) / (wides.length + 1)) * 100);
-      const y = Math.round(rows > 1 ? yEnd : 54);
+      const y = Math.round(rows > 1 ? yEnd : 56);
       tblMap[t.table_code] = { x, y, shape: 'wide', rot: 0 };
     });
     return {
@@ -217,10 +238,8 @@
       theme: 'wood',
       tables: tblMap,
       fixtures: [
-        { id: 'fx_bar', type: 'bar', label: 'BAR / COUNTER', x: 50, y: 10, rot: 0 },
-        { id: 'fx_plant_l', type: 'plant', label: '', x: 10, y: 12, rot: 0 },
-        { id: 'fx_plant_r', type: 'plant', label: '', x: 90, y: 12, rot: 0 },
-        { id: 'fx_entrance', type: 'entrance', label: 'ENTRANCE', x: 50, y: 93, rot: 0 }
+        { id: 'fx_bar', type: 'bar', label: 'BAR / COUNTER', x: 50, y: 8, rot: 0 },
+        { id: 'fx_entrance', type: 'entrance', label: 'ENTRANCE', x: 50, y: 94, rot: 0 }
       ]
     };
   }
@@ -258,11 +277,23 @@
   }
 
   function syncAngleUI() {
-    $('floor3dViewport')?.classList.toggle('is-flat', floor3dFlat);
+    ensureFloorEngine()?.setViewMode(floor3dFlat ? '2d' : '3d');
     const btn = $('floor3dAngleBtn');
     if (btn) {
-      btn.textContent = floor3dFlat ? 'Top 2D' : '3D';
+      btn.textContent = floor3dFlat ? '2D' : '3D';
       btn.setAttribute('aria-pressed', String(!floor3dFlat));
+    }
+    for (const id of ['camRotLeft', 'camRotRight', 'camTiltUp', 'camTiltDown']) {
+      const cBtn = $(id);
+      if (cBtn) cBtn.disabled = floor3dFlat;
+    }
+    const hint = $('floor3dSceneHint');
+    if (hint) {
+      hint.textContent = floorEditMode
+        ? window.staffT('អូសតុ ឬវត្ថុដើម្បីផ្លាស់ទី • ចុច Save ពេលរៀបរួច')
+        : floor3dFlat
+          ? window.staffT('ចុចលើតុដើម្បីជ្រើស • រំកិលកង់ Mouse ដើម្បីពង្រីក')
+          : window.staffT('អូសដើម្បីបង្វិល 360° · រំកិលកង់ Mouse ដើម្បីពង្រីក');
     }
   }
 
@@ -312,56 +343,145 @@
     }
   }
 
-  function attachFloorDrag(node, itemRef, minCoord, maxCoord, onSelect) {
-    node.addEventListener('pointerdown', e => {
-      if (!floorEditMode || e.button !== 0) return;
-      e.preventDefault();
-      const canvas = $('floor3dCanvas');
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const startClientX = e.clientX;
-      const startClientY = e.clientY;
-      const startX = Number(itemRef.x) || 50;
-      const startY = Number(itemRef.y) || 50;
-      let moved = false;
-      dragMoved = false;
-      node.setPointerCapture(e.pointerId);
-      node.classList.add('is-dragging');
+  function tableVisualStatus(group) {
+    const { table } = group;
+    const active = Number(table.is_active) === 1;
+    const busy = tableOccupied(group);
+    if (!active && !busy) {
+      return { status: 'disabled', statusLabel: window.staffT('បានបិទ'), shortLabel: 'Off', badge: '', occupied: false };
+    }
+    const hasBill = group.alerts.some(a => a.alert_type === 'REQUEST_BILL');
+    const hasAlert = group.alerts.length > 0;
+    const hasPending = group.orders.some(o => o.status === 'PENDING');
+    const hasPreparing = group.orders.some(o => o.status === 'PREPARING');
+    const hasReady = group.orders.some(o => o.status === 'READY');
+    const hasOrders = group.orders.length > 0;
+    const badge = hasAlert ? '🔔' + group.alerts.length : hasOrders ? '🍽' + group.orders.length : '';
 
-      const onMove = ev => {
-        const dx = ev.clientX - startClientX;
-        const dy = ev.clientY - startClientY;
-        if (!moved && Math.hypot(dx, dy) > 4) { moved = true; dragMoved = true; }
-        if (!moved) return;
-        const step = ev.shiftKey ? 1 : 2;
-        const rawX = startX + (dx / rect.width) * 100;
-        const rawY = startY + (dy / rect.height) * 100;
-        const snappedX = Math.max(minCoord, Math.min(maxCoord, Math.round(rawX / step) * step));
-        const snappedY = Math.max(minCoord, Math.min(maxCoord, Math.round(rawY / step) * step));
-        itemRef.x = snappedX;
-        itemRef.y = snappedY;
-        node.style.left = snappedX + '%';
-        node.style.top = snappedY + '%';
-      };
+    if (hasBill) return { status: 'payment', statusLabel: window.staffT('សុំគិតលុយ'), shortLabel: 'Bill', badge, occupied: true };
+    if (hasAlert) return { status: 'alert', statusLabel: window.staffT('ហៅបុគ្គលិក'), shortLabel: 'Alert', badge, occupied: true };
+    if (hasPending) return { status: 'new', statusLabel: window.staffT('កម្ម៉ង់ថ្មី'), shortLabel: window.staffT('ថ្មី'), badge, occupied: true };
+    if (hasPreparing) return { status: 'preparing', statusLabel: window.staffT('កំពុងរៀបចំ'), shortLabel: 'Prep', badge, occupied: true };
+    if (hasReady) return { status: 'ready', statusLabel: window.staffT('រួចរាល់'), shortLabel: 'Ready', badge, occupied: true };
+    if (hasOrders) return { status: 'served', statusLabel: window.staffT('បានបម្រើ'), shortLabel: 'Served', badge, occupied: true };
+    if (busy) return { status: 'occupied', statusLabel: window.staffT('កំពុងប្រើ'), shortLabel: 'Busy', badge: '', occupied: true };
+    return { status: 'free', statusLabel: window.staffT('ទំនេរ'), shortLabel: 'Free', badge: '', occupied: false };
+  }
 
-      const onUp = () => {
-        node.classList.remove('is-dragging');
-        node.removeEventListener('pointermove', onMove);
-        node.removeEventListener('pointerup', onUp);
-        node.removeEventListener('pointercancel', onUp);
-        onSelect();
-      };
+  function renderSideDetail(groups) {
+    const panel = $('floor3dSideDetail');
+    if (!panel) return;
+    const showSide = tableViewMode === '3d-full' && !floorEditMode;
+    panel.hidden = !showSide;
+    if (!showSide) return;
 
-      node.addEventListener('pointermove', onMove);
-      node.addEventListener('pointerup', onUp);
-      node.addEventListener('pointercancel', onUp);
+    panel.replaceChildren();
+    const selectedGroup = groups.find(g => g.table.table_code === selectedTable) || null;
+    if (!selectedGroup) {
+      const emptyBox = el('div', 'lsp-detail-empty');
+      emptyBox.append(
+        el('strong', '', window.staffT('ជ្រើសតុក្នុងប្លង់ 3D')),
+        el('p', '', window.staffT('ចុចលើតុណាមួយក្នុងបន្ទប់ 3D ដើម្បីមើលមុខម្ហូប ទទួល Order ឬកម្ម៉ង់ជូនភ្ញៀវផ្ទាល់។'))
+      );
+      const activeGroups = groups.filter(g => tableOccupied(g));
+      if (activeGroups.length) {
+        const quickWrap = el('div', 'lsp-quick-tables');
+        quickWrap.append(el('small', '', window.staffT('តុកំពុងមានភ្ញៀវ') + ':'));
+        const pills = el('div', 'lsp-quick-pills');
+        activeGroups.forEach(g => {
+          const vs = tableVisualStatus(g);
+          const p = button('lsp-quick-pill status-' + vs.status, `${g.table.table_code} · ${vs.statusLabel}`, { tableSelect: g.table.table_code });
+          pills.append(p);
+        });
+        quickWrap.append(pills);
+        emptyBox.append(quickWrap);
+      }
+      panel.append(emptyBox);
+      return;
+    }
+
+    const { table } = selectedGroup;
+    const vs = tableVisualStatus(selectedGroup);
+    const active = Number(table.is_active) === 1;
+    const busy = tableOccupied(selectedGroup);
+
+    const head = el('div', 'lsp-detail-head');
+    const titleWrap = el('div', '');
+    titleWrap.append(
+      el('h3', 'lsp-detail-title', window.staffT('តុ ') + table.table_code),
+      el('p', 'lsp-detail-meta', `${table.table_name || table.table_code} · ${table.seats || 4} ${window.staffT('កៅអី')}`)
+    );
+    const headRight = el('div', 'lsp-detail-head-right');
+    headRight.append(el('span', 'lsp-status-pill pill-' + vs.status, vs.statusLabel));
+    const closeBtn = el('button', 'lsp-detail-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', window.staffT('បិទ'));
+    closeBtn.addEventListener('click', () => {
+      selectedTable = '';
+      renderTables();
+      renderOrders();
+      syncActionAvailability();
     });
+    headRight.append(closeBtn);
+    head.append(titleWrap, headRight);
+    panel.append(head);
+
+    const topActions = el('div', 'lsp-detail-top-actions');
+    if (active) {
+      const orderBtn = button('table-order-btn', window.staffT('កម្ម៉ង់ឱ្យតុ'), { staffOrderTable: table.table_code });
+      orderBtn.dataset.uiIcon = 'plus';
+      topActions.append(orderBtn);
+    }
+    if (table.id && (active || busy)) {
+      const releaseBlocked = busy && (selectedGroup.orders.length > 0 || selectedGroup.alerts.length > 0);
+      const occBtn = button('table-action', busy ? window.staffT('សម្គាល់ទំនេរ') : window.staffT('សម្គាល់មានភ្ញៀវ'), {
+        tableId: table.id, occupied: String(!busy), mutation: 'table-' + table.id
+      });
+      if (releaseBlocked) {
+        occBtn.dataset.blocked = '1';
+        occBtn.title = window.staffT('សូមបញ្ចប់ Order និងសំណើមុនសម្គាល់ទំនេរ');
+      }
+      topActions.append(occBtn);
+    }
+    panel.append(topActions);
+
+    if (selectedGroup.alerts.length > 0) {
+      const alertWrap = el('div', 'lsp-detail-alerts');
+      selectedGroup.alerts.forEach(al => {
+        const row = el('div', 'lsp-alert-item');
+        const txt = el('div', 'lsp-alert-text');
+        txt.append(
+          el('strong', '', '🔔 ' + (alertLabels[al.alert_type] || al.alert_type)),
+          el('small', '', al.message || '')
+        );
+        row.append(txt, button('service-action resolve-action', window.staffT('ដោះស្រាយរួច'), {
+          resolveAlert: al.id, mutation: 'alert-' + al.id
+        }));
+        alertWrap.append(row);
+      });
+      panel.append(alertWrap);
+    }
+
+    const ordersWrap = el('div', 'lsp-detail-orders');
+    if (!selectedGroup.orders.length) {
+      const noOrd = el('div', 'lsp-detail-empty compact');
+      noOrd.append(
+        el('strong', '', busy ? window.staffT('កំពុងមានភ្ញៀវអង្គុយ') : window.staffT('តុទំនេរ')),
+        el('p', '', window.staffT('មិនទាន់មាន Order សកម្មសម្រាប់តុនេះទេ។'))
+      );
+      ordersWrap.append(noOrd);
+    } else {
+      selectedGroup.orders.forEach(ord => ordersWrap.append(ticket(ord, false, 0)));
+    }
+    panel.append(ordersWrap);
   }
 
   function renderFloorDock(groups, layout) {
     const dock = $('floor3dDock');
     if (!dock) return;
+    const hideDock = tableViewMode === '3d-full' && !floorEditMode;
+    dock.hidden = hideDock;
+    if (hideDock) return;
     dock.replaceChildren();
 
     if (floorEditMode && floorDraft) {
@@ -407,12 +527,14 @@
         const fx = (floorDraft.fixtures || []).find(f => f.id === editSelected.id);
         if (!fx) return;
         const info = el('div', 'floor3d-dock-info');
+        const titleStrong = el('strong', '', fx.label || fx.type.toUpperCase());
         info.append(
-          el('strong', '', fx.label || fx.type.toUpperCase()),
+          titleStrong,
           el('span', '', `X: ${Math.round(fx.x)}% · Y: ${Math.round(fx.y)}%`)
         );
         const tools = el('div', 'floor3d-edit-inspector');
         if (fx.type !== 'plant' && fx.type !== 'window') {
+          const iconMap = { bar: '☕ ', cashier: '💳 ', entrance: '🚪 ', zone: '' };
           const input = document.createElement('input');
           input.type = 'text';
           input.className = 'floor3d-insp-input';
@@ -421,8 +543,10 @@
           input.placeholder = window.staffT('ឈ្មោះស្លាក...');
           input.addEventListener('input', () => {
             fx.label = input.value;
-            const labelEl = $('floor3dCanvas')?.querySelector(`[data-fixture-id="${fx.id}"] .fx3d-label`);
-            if (labelEl) labelEl.textContent = fx.label || fx.type.toUpperCase();
+            const display = fx.label || fx.type.toUpperCase();
+            titleStrong.textContent = display;
+            const tagEl = $('floor3dLabels')?.querySelector(`[data-fx-id="${fx.id}"]`);
+            if (tagEl) tagEl.textContent = (iconMap[fx.type] || '') + display;
           });
           tools.append(input);
         }
@@ -480,15 +604,14 @@
     dock.append(info, actions);
   }
 
-  function renderTables3D(groups, animated = new Set()) {
+  function renderTables3D(groups) {
     const shell = $('tableFloor3D');
     const board = $('tableBoard');
-    const room = $('floor3dRoom');
-    const canvas = $('floor3dCanvas');
+    const labelsNode = $('floor3dLabels');
     const editor = $('floor3dEditor');
     const editBtn = $('floor3dEditBtn');
-    if (!shell || !canvas || !room) return;
-    if (canvas.querySelector('.is-dragging')) return;
+    if (!shell || !labelsNode) return;
+    if (labelsNode.querySelector('.is-dragging')) return;
 
     const is3D = tableViewMode === '3d' || tableViewMode === '3d-full';
     const isFull = tableViewMode === '3d-full';
@@ -516,122 +639,55 @@
     if (!is3D) return;
 
     const layout = activeLayoutFor(groups);
-    room.className = `floor3d-room theme-${layout.theme || 'wood'}` + (floorEditMode ? ' is-editing' : '');
     $('floor3dThemePicks')?.querySelectorAll('[data-floor-theme]').forEach(b => {
       b.classList.toggle('active', b.dataset.floorTheme === (layout.theme || 'wood'));
     });
 
-    canvas.replaceChildren();
-    if (!groups.length && !(layout.fixtures || []).length) {
-      canvas.append(empty(window.staffT('មិនទាន់មានតុទេ')));
-      renderFloorDock(groups, layout);
-      return;
-    }
-
-    // 1. Render 3D Shop Fixtures / Decor (Bar, Entrance, Plants, Windows, Cashier, Zones)
-    (layout.fixtures || []).forEach(fx => {
-      const isEditSel = floorEditMode && editSelected?.kind === 'fixture' && editSelected.id === fx.id;
-      const node = el('div', `fx3d-item fx-${fx.type}` + (fx.rot === 90 ? ' is-rot90' : '') + (isEditSel ? ' is-edit-selected' : ''));
-      node.dataset.fixtureId = fx.id;
-      node.style.left = fx.x + '%';
-      node.style.top = fx.y + '%';
-
-      if (fx.type === 'plant') {
-        const pot = el('span', 'fx3d-plant-pot');
-        pot.append(el('span', 'fx3d-leaf l1'), el('span', 'fx3d-leaf l2'), el('span', 'fx3d-leaf l3'), el('span', 'fx3d-leaf l4'));
-        node.append(pot);
-      } else if (fx.type === 'window') {
-        node.append(el('span', 'fx3d-window-glass'));
-      } else if (fx.type === 'bar') {
-        const top = el('span', 'fx3d-counter-top');
-        top.append(el('span', 'fx3d-espresso'), el('span', 'fx3d-label', fx.label || 'BAR / COUNTER'));
-        node.append(top);
-      } else if (fx.type === 'cashier') {
-        const top = el('span', 'fx3d-cashier-top');
-        top.append(el('span', 'fx3d-label', '💳 ' + (fx.label || 'CASHIER')));
-        node.append(top);
-      } else if (fx.type === 'entrance') {
-        node.append(el('span', 'fx3d-mat', fx.label || window.staffT('ច្រកចូល · ENTRANCE')));
-      } else {
-        node.append(el('span', 'fx3d-label', fx.label || 'VIP ZONE'));
-      }
-
-      if (floorEditMode) {
-        attachFloorDrag(node, fx, 4, 96, () => {
-          editSelected = { kind: 'fixture', id: fx.id };
-          renderTables3D(groups);
-        });
-      }
-      canvas.append(node);
-    });
-
-    // 2. Render 3D Dining Tables
-    groups.forEach((group, index) => {
-      const {table} = group;
-      const active = Number(table.is_active) === 1;
-      const busy = tableOccupied(group);
-      const hasAlert = group.alerts.length > 0;
-      const hasPending = group.orders.some(o => o.status === 'PENDING');
-      const state = active ? (busy ? 'occupied' : 'free') : 'disabled';
-      const isSelected = !floorEditMode && selectedTable === table.table_code;
-      const isEditSel = floorEditMode && editSelected?.kind === 'table' && editSelected.id === table.table_code;
-
-      const tblCfg = layout.tables[table.table_code] || { x: 50, y: 50, shape: defaultShapeFor(table), rot: 0 };
-      const seats = Number(table.seats) || 4;
-      const shape = tblCfg.shape || defaultShapeFor(table);
-
-      const slot = document.createElement('button');
-      slot.type = 'button';
-      slot.className = `t3d-slot state-${state} shape-${shape}` +
-        (tblCfg.rot === 90 ? ' is-rot90' : '') +
-        (isSelected ? ' is-selected' : '') +
-        (isEditSel ? ' is-edit-selected' : '') +
-        (hasAlert ? ' has-alert' : hasPending ? ' has-pending' : '');
-      slot.style.left = tblCfg.x + '%';
-      slot.style.top = tblCfg.y + '%';
-      if (!floorEditMode) slot.dataset.tableSelect = table.table_code;
-      slot.setAttribute('aria-pressed', String(isSelected || isEditSel));
-      slot.setAttribute('aria-label', `${table.table_code} ${table.table_name || ''} ${state}`);
-      markEntry(slot, !floorEditMode && animated.has(table.table_code), index);
-
-      const shadow = el('span', 't3d-shadow');
-      const chairsWrap = el('span', 't3d-chairs');
-      chairPositions(seats).forEach(pos => {
-        chairsWrap.append(el('span', `t3d-chair pos-${pos}`));
+    const engine = ensureFloorEngine();
+    if (engine) {
+      const tablePayload = groups.map(group => {
+        const { table } = group;
+        const vs = tableVisualStatus(group);
+        const cfgTbl = (floorEditMode && floorDraft ? floorDraft.tables[table.table_code] : layout.tables[table.table_code]) ||
+          { x: 50, y: 50, shape: defaultShapeFor(table), rot: 0 };
+        return {
+          code: table.table_code,
+          seats: Number(table.seats) || 4,
+          shape: cfgTbl.shape || defaultShapeFor(table),
+          rot: Number(cfgTbl.rot) === 90 ? 90 : 0,
+          x: cfgTbl.x,
+          y: cfgTbl.y,
+          occupied: vs.occupied,
+          status: vs.status,
+          statusLabel: vs.statusLabel,
+          shortLabel: vs.shortLabel,
+          badge: vs.badge,
+          raw: floorEditMode && floorDraft ? floorDraft.tables[table.table_code] : null
+        };
       });
 
-      const body = el('span', 't3d-body');
-      const top = el('span', 't3d-top');
-      top.append(
-        el('strong', 't3d-code', table.table_code),
-        el('small', 't3d-seats', seats + ' ' + window.staffT('កៅអី'))
-      );
-      body.append(top);
-      if (busy && !floorEditMode) {
-        const props = el('span', 't3d-props');
-        props.append(el('i', 't3d-cup'), el('i', 't3d-plate'));
-        body.append(props);
-      }
-      slot.append(shadow, chairsWrap, body);
+      const sourceFixtures = floorEditMode && floorDraft ? (floorDraft.fixtures || []) : (layout.fixtures || []);
+      const fixturePayload = sourceFixtures.map(fx => ({
+        id: fx.id,
+        type: fx.type,
+        label: fx.label || '',
+        rot: Number(fx.rot) === 90 ? 90 : 0,
+        x: fx.x,
+        y: fx.y,
+        raw: floorEditMode && floorDraft ? fx : null
+      }));
 
-      if (!floorEditMode && (hasAlert || group.orders.length > 0)) {
-        const beacon = el('span', 't3d-beacon' + (hasAlert ? ' is-alert' : ''));
-        beacon.textContent = hasAlert
-          ? '🔔 ' + group.alerts.length
-          : '🍽 ' + group.orders.length;
-        slot.append(beacon);
-      }
+      engine.updateState({
+        theme: layout.theme || 'wood',
+        editing: floorEditMode,
+        selectedTable,
+        editSelected,
+        tables: tablePayload,
+        fixtures: fixturePayload
+      });
+    }
 
-      if (floorEditMode && floorDraft && floorDraft.tables[table.table_code]) {
-        attachFloorDrag(slot, floorDraft.tables[table.table_code], 6, 94, () => {
-          editSelected = { kind: 'table', id: table.table_code };
-          renderTables3D(groups);
-        });
-      }
-
-      canvas.append(slot);
-    });
-
+    renderSideDetail(groups);
     renderFloorDock(groups, layout);
   }
 
@@ -846,6 +902,7 @@
       try { localStorage.setItem('sauber_table_view', tableViewMode); } catch {}
       renderTables();
       syncActionAvailability();
+      requestAnimationFrame(() => ensureFloorEngine()?.resize());
     }
     $('tableViewSwitch')?.addEventListener('click', event => {
       const btn = event.target.closest('[data-table-view]');
@@ -859,6 +916,13 @@
       floor3dFlat = !floor3dFlat;
       syncAngleUI();
     });
+    $('camRotLeft')?.addEventListener('click', () => ensureFloorEngine()?.rotateBy(-Math.PI / 12));
+    $('camRotRight')?.addEventListener('click', () => ensureFloorEngine()?.rotateBy(Math.PI / 12));
+    $('camTiltUp')?.addEventListener('click', () => ensureFloorEngine()?.tiltBy(0.12));
+    $('camTiltDown')?.addEventListener('click', () => ensureFloorEngine()?.tiltBy(-0.12));
+    $('camZoomIn')?.addEventListener('click', () => ensureFloorEngine()?.zoomBy(0.14));
+    $('camZoomOut')?.addEventListener('click', () => ensureFloorEngine()?.zoomBy(-0.14));
+    $('camReset')?.addEventListener('click', () => ensureFloorEngine()?.resetCamera());
     $('floor3dEditBtn')?.addEventListener('click', () => {
       if (floorEditMode) exitFloorEdit(true);
       else enterFloorEdit();
