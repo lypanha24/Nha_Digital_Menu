@@ -2,7 +2,7 @@
   const cfg=window.CASHIER_CONFIG;
   const $=id=>document.getElementById(id);
   const form=$('checkoutForm');
-  let busy=false, pending=null;
+  let busy=false, pending=null, splitWays=1;
   const storageKey='sauber_checkout_'+cfg.table;
   const currentChoice=name=>form.querySelector('[name="'+name+'"]:checked').value;
   const usd=minor=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(minor/100);
@@ -45,6 +45,17 @@
     $('discountTotal').textContent=q.error?'—':'−'+usd(q.discount);
     $('netTotal').textContent=q.error?'—':usd(q.net);
     $('rielTotal').textContent=q.error?'—':khr(q.riel);
+    const splitRes = $('splitBillResult');
+    if (splitRes) {
+      const showSplit = !q.error && splitWays > 1;
+      splitRes.hidden = !showSplit;
+      if (showSplit) {
+        const eachUsdCents = Math.ceil(q.net / splitWays);
+        const eachKhr = Math.ceil(q.riel / splitWays);
+        $('splitPerLabel').textContent = window.staffT('ម្នាក់ត្រូវបង់') + ` (${splitWays} ${window.staffT('នាក់')})`;
+        $('splitPerAmount').textContent = `${usd(eachUsdCents)} · ${khr(eachKhr)}`;
+      }
+    }
     $('exactAmount').disabled=!!q.error||!cfg.ready;
     const received=decimalMinor($('received').value,currency==='KHR');
     const change=!q.error && received!==null && received>=q.due ? received-q.due : 0;
@@ -76,6 +87,31 @@
     const q=quote();
     if (!q.error) {$('received').value=exactText(q.due,q.currency);refresh(false);}
   });
+  function setSplitWays(n, fromInput = false) {
+    const raw = String(n ?? '').trim();
+    if (fromInput && raw === '') {
+      splitWays = 1;
+      $('splitBillPills')?.querySelectorAll('[data-split]').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.split) === 1);
+      });
+      refresh(false);
+      return;
+    }
+    splitWays = Math.max(1, Math.min(30, Math.floor(Number(raw) || 1)));
+    const inp = $('splitCustom');
+    if (inp && (!fromInput || Number(raw) > 30 || Number(raw) < 1)) inp.value = String(splitWays);
+    $('splitBillPills')?.querySelectorAll('[data-split]').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.split) === splitWays);
+    });
+    refresh(false);
+  }
+  $('splitBillPills')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-split]');
+    if (!btn) return;
+    setSplitWays(btn.dataset.split, false);
+  });
+  $('splitCustom')?.addEventListener('input', e => setSplitWays(e.target.value, true));
+  $('splitCustom')?.addEventListener('blur', e => setSplitWays(e.target.value, false));
   function requestKey(payload) {
     const signature=JSON.stringify(payload);
     try { pending=JSON.parse(sessionStorage.getItem(storageKey)||'null')||pending; } catch {}

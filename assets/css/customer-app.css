@@ -586,4 +586,44 @@
     .customer-app *, .customer-app *::before, .customer-app *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
   }
 }
+/* Live Table Bill Scope Switch & Customer Split Preview */
+.bill-scope-switch {
+  display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; margin:12px 0 6px;
+  border-radius:12px; background:color-mix(in srgb, var(--customer-line,#e5dfd7) 45%, transparent);
+}
+.bill-scope-btn {
+  border:0; background:transparent; color:var(--customer-muted,#6d5e50);
+  padding:8px 10px; border-radius:9px; font-size:12.5px; font-weight:750; cursor:pointer;
+  transition:background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.bill-scope-btn.active {
+  background:var(--customer-surface,#fff); color:var(--customer-primary,#79502e);
+  box-shadow:0 2px 8px rgb(0 0 0 / 8%);
+}
+.bill-mine-pill {
+  display:inline-block; margin-left:7px; padding:1px 7px; border-radius:999px;
+  font-size:10px; font-weight:800; background:color-mix(in srgb, var(--customer-primary,#79502e) 15%, transparent);
+  color:var(--customer-primary,#79502e); vertical-align:middle;
+}
+.bill-split-bar {
+  margin-top:12px; padding:10px 12px; border-radius:12px;
+  border:1px dashed var(--customer-line,#e2d8cc);
+  background:color-mix(in srgb, var(--customer-primary,#79502e) 5%, transparent);
+  display:grid; gap:8px;
+}
+.bill-split-chips { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.bill-split-label { font-size:12px; font-weight:750; color:var(--customer-muted,#6d5e50); margin-right:2px; }
+.bill-split-chip {
+  border:1px solid var(--customer-line,#ddd2c4); background:var(--customer-surface,#fff);
+  color:var(--customer-ink,#2b1c12); border-radius:999px; padding:4px 10px;
+  font-size:12px; font-weight:800; cursor:pointer;
+}
+.bill-split-chip.active { background:var(--customer-primary,#79502e); border-color:var(--customer-primary,#79502e); color:#fff; }
+.bill-split-result {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding-top:6px; border-top:1px solid var(--customer-line,#e5dfd7);
+  font-size:12.5px;
+}
+.bill-split-result strong { color:var(--customer-primary,#79502e); font-size:13.5px; }
+
 @media print { .customer-scan-intro,.customer-skeleton-card {display:none!important} }

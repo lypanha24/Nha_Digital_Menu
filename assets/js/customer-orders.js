@@ -4,6 +4,7 @@
   const t=ui.t;
   const $=id=>document.getElementById(id);
   let current=null, loading=false, lastSignature='', lastStatus='', bubbleTimer=null, elapsedTimer=null, hypeCount=0;
+  let billScope='auto', customerSplit=1;
   const statusPage=cfg.page==='status';
   const target=statusPage?$('statusContainer'):$('historyTotals');
 
@@ -597,35 +598,100 @@
   }
   function renderHistory(data, animate = false) {
     updateTable(data.table);
+    const isEn = ui.lang === 'en';
+    const myItems = data.bill_items || [];
+    const tableItems = Array.isArray(data.table_bill_items) ? data.table_bill_items : myItems;
+    const tableUnpaid = data.table_unpaid != null ? Number(data.table_unpaid) : Number(data.totals.unpaid || 0);
+    const hasSharedOrders = tableItems.length > myItems.length;
+    if (billScope === 'auto') billScope = hasSharedOrders ? 'table' : 'mine';
+    const showTable = billScope === 'table';
+    const activeItems = showTable ? tableItems : myItems;
+    const activeUnpaid = showTable ? tableUnpaid : Number(data.totals.unpaid || 0);
+
     const totals=$('historyTotals');
     totals.replaceChildren();
     const unpaid=ui.text('div','summary-tile due' + (animate ? ' customer-order-enter' : ''));
-    unpaid.append(ui.text('span','',t('unpaid')),ui.text('strong','',ui.money(data.totals.unpaid)),ui.text('small','summary-khr',ui.khr(data.totals.unpaid)));
+    unpaid.append(
+      ui.text('span','', showTable && hasSharedOrders ? (isEn ? 'Table Bill' : 'វិក្កយបត្រតុសរុប') : t('unpaid')),
+      ui.text('strong','',ui.money(activeUnpaid)),
+      ui.text('small','summary-khr',ui.khr(activeUnpaid))
+    );
     const paid=ui.text('div','summary-tile' + (animate ? ' customer-order-enter' : ''));
     if (animate) paid.style.setProperty('--card-delay', '45ms');
     paid.append(ui.text('span','',t('paid_total')),ui.text('strong','',ui.money(data.totals.paid)),ui.text('small','summary-khr',ui.khr(data.totals.paid)));
     totals.append(unpaid,paid);
+
     const bill=$('currentBill');
     bill.replaceChildren();
     if (animate) {
       bill.classList.add('customer-order-enter');
       bill.style.setProperty('--card-delay', '80ms');
     }
-    const billItems=data.bill_items||[];
-    bill.hidden=!billItems.length;
-    if(billItems.length){
-      bill.append(billHeader(t('current_bill'),t('table')+' '+data.table.table_code),ui.text('p','bill-hint no-print',t('invoice_note')));
-      let last=null;
-      billItems.forEach(item=>{
-        if(last!==item.order_code){bill.appendChild(ui.text('h3','bill-section-title',item.order_code));last=item.order_code;}
-        bill.appendChild(itemLine(item));
-      });
-      bill.appendChild(totalRow(t('unpaid'),data.totals.unpaid,true));
-    }else{
-      bill.hidden=false;
-      bill.appendChild(ui.text('p','customer-empty',t('bill_empty')));
+
+    if (tableItems.length) {
+      bill.hidden = false;
+      bill.append(
+        billHeader(showTable ? (isEn ? 'Live Table Bill' : 'វិក្កយបត្ររួមប្រចាំតុ') : t('current_bill'), t('table') + ' ' + data.table.table_code),
+        ui.text('p', 'bill-hint no-print', t('invoice_note'))
+      );
+
+      // Toggle between Whole Table Bill (Group Order view) vs My Orders
+      const switcher = ui.text('div', 'bill-scope-switch no-print');
+      const btnTable = ui.text('button', 'bill-scope-btn' + (showTable ? ' active' : ''), (isEn ? '👥 Table Bill' : '👥 តុទាំងមូល') + ` (${tableItems.length})`);
+      btnTable.type = 'button';
+      btnTable.addEventListener('click', () => { billScope = 'table'; renderHistory(data, false); });
+      const btnMine = ui.text('button', 'bill-scope-btn' + (!showTable ? ' active' : ''), (isEn ? '👤 My Orders' : '👤 របស់ខ្ញុំ') + ` (${myItems.length})`);
+      btnMine.type = 'button';
+      btnMine.addEventListener('click', () => { billScope = 'mine'; renderHistory(data, false); });
+      switcher.append(btnTable, btnMine);
+      bill.appendChild(switcher);
+
+      if (!activeItems.length) {
+        bill.appendChild(ui.text('p', 'customer-empty', t('bill_empty')));
+      } else {
+        let last = null;
+        activeItems.forEach(item => {
+          if (last !== item.order_code) {
+            const sec = ui.text('h3', 'bill-section-title', item.order_code);
+            if (showTable && hasSharedOrders && item.is_mine) {
+              sec.append(ui.text('span', 'bill-mine-pill', isEn ? 'Mine' : 'របស់ខ្ញុំ'));
+            }
+            bill.appendChild(sec);
+            last = item.order_code;
+          }
+          bill.appendChild(itemLine(item));
+        });
+        bill.appendChild(totalRow(showTable ? (isEn ? 'Table Total' : 'សរុបប្រចាំតុ') : t('unpaid'), activeUnpaid, true));
+
+        // Quick Split Bill Preview on Customer Phone (÷2, ÷3, ÷4)
+        if (activeUnpaid > 0) {
+          const splitBar = ui.text('div', 'bill-split-bar no-print');
+          const splitChips = ui.text('div', 'bill-split-chips');
+          splitChips.append(ui.text('span', 'bill-split-label', isEn ? 'Split:' : 'ចែកគ្នា:'));
+          [1, 2, 3, 4, 5].forEach(n => {
+            const chip = ui.text('button', 'bill-split-chip' + (customerSplit === n ? ' active' : ''), n === 1 ? '1×' : '÷' + n);
+            chip.type = 'button';
+            chip.addEventListener('click', () => { customerSplit = n; renderHistory(data, false); });
+            splitChips.append(chip);
+          });
+          splitBar.append(splitChips);
+          if (customerSplit > 1) {
+            const each = activeUnpaid / customerSplit;
+            const res = ui.text('div', 'bill-split-result');
+            res.append(
+              ui.text('span', '', isEn ? `Each (${customerSplit} guests)` : `ម្នាក់ត្រូវបង់ (${customerSplit} នាក់)`),
+              ui.text('strong', '', `${ui.money(each)} · ${ui.khr(each)}`)
+            );
+            splitBar.append(res);
+          }
+          bill.appendChild(splitBar);
+        }
+      }
+    } else {
+      bill.hidden = false;
+      bill.appendChild(ui.text('p', 'customer-empty', t('bill_empty')));
     }
-    $('printReceipt').disabled=!billItems.length;
+    $('printReceipt').disabled = !activeItems.length;
     const list=$('historyList');
     list.replaceChildren();
     if(!data.orders?.length){

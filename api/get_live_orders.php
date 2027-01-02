@@ -32,7 +32,7 @@ if (count($orders) > 0) {
     $orderIds = array_column($orders, 'id');
     $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
     $itemsStmt = $pdo->prepare(
-        "SELECT order_id, item_name_km, item_name_en, unit_price, quantity, item_note, options_json, subtotal
+        "SELECT id, order_id, item_name_km, item_name_en, unit_price, quantity, item_note, options_json, subtotal
          FROM order_items
          WHERE order_id IN ($placeholders)
          ORDER BY id ASC"

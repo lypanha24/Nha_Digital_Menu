@@ -23,6 +23,68 @@ function clampCoord($v, float $min = 4.0, float $max = 96.0): float
     return round(max($min, min($max, $n)), 2);
 }
 
+function sanitizeFloor(array $rawFloor, int $idx): array
+{
+    $allowedThemes = ['wood', 'slate', 'marble', 'terrazzo'];
+    $allowedShapes = ['round', 'square', 'wide'];
+    $allowedFixtureTypes = ['bar', 'entrance', 'plant', 'window', 'cashier', 'zone'];
+
+    $id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($rawFloor['id'] ?? 'floor_' . ($idx + 1)));
+    if ($id === '') $id = 'floor_' . ($idx + 1);
+    $name = trim(mb_substr((string)($rawFloor['name'] ?? ($idx === 0 ? 'Main Floor' : 'Floor ' . ($idx + 1))), 0, 32));
+    if ($name === '') $name = 'Floor ' . ($idx + 1);
+    $theme = in_array($rawFloor['theme'] ?? '', $allowedThemes, true) ? $rawFloor['theme'] : 'wood';
+
+    $cleanTables = [];
+    if (isset($rawFloor['tables']) && is_array($rawFloor['tables'])) {
+        foreach ($rawFloor['tables'] as $code => $item) {
+            if (!is_string($code) || $code === '' || strlen($code) > 32 || !is_array($item)) continue;
+            $shape = in_array($item['shape'] ?? '', $allowedShapes, true) ? $item['shape'] : 'square';
+            $rot = ((int)($item['rot'] ?? 0) === 90) ? 90 : 0;
+            $entry = [
+                'x'     => clampCoord($item['x'] ?? 50),
+                'y'     => clampCoord($item['y'] ?? 50),
+                'shape' => $shape,
+                'rot'   => $rot,
+            ];
+            if (isset($item['chairs']) && is_numeric($item['chairs'])) {
+                $entry['chairs'] = max(0, min(8, (int)$item['chairs']));
+            }
+            $cleanTables[$code] = $entry;
+        }
+    }
+
+    $cleanFixtures = [];
+    if (isset($rawFloor['fixtures']) && is_array($rawFloor['fixtures'])) {
+        $count = 0;
+        foreach ($rawFloor['fixtures'] as $fx) {
+            if ($count >= 30 || !is_array($fx)) continue;
+            $type = in_array($fx['type'] ?? '', $allowedFixtureTypes, true) ? $fx['type'] : 'plant';
+            $fxId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($fx['id'] ?? 'fx_' . ($count + 1)));
+            if ($fxId === '') $fxId = 'fx_' . ($count + 1);
+            $label = trim(mb_substr((string)($fx['label'] ?? ''), 0, 32));
+            $rot = ((int)($fx['rot'] ?? 0) === 90) ? 90 : 0;
+            $cleanFixtures[] = [
+                'id'    => $fxId,
+                'type'  => $type,
+                'label' => $label,
+                'x'     => clampCoord($fx['x'] ?? 50, 2.0, 98.0),
+                'y'     => clampCoord($fx['y'] ?? 50, 2.0, 98.0),
+                'rot'   => $rot,
+            ];
+            $count++;
+        }
+    }
+
+    return [
+        'id'       => $id,
+        'name'     => $name,
+        'theme'    => $theme,
+        'tables'   => $cleanTables,
+        'fixtures' => $cleanFixtures,
+    ];
+}
+
 $pdo = getDB();
 try {
     ensureFloorLayoutTable($pdo);
@@ -63,53 +125,37 @@ if (!is_array($raw)) {
     jsonResponse(['success' => false, 'message' => staffT('ទិន្នន័យប្លង់មិនត្រឹមត្រូវ')], 400);
 }
 
-$allowedThemes = ['wood', 'slate', 'marble', 'terrazzo'];
-$theme = in_array($raw['theme'] ?? '', $allowedThemes, true) ? $raw['theme'] : 'wood';
-
-$allowedShapes = ['round', 'square', 'wide'];
-$cleanTables = [];
-if (isset($raw['tables']) && is_array($raw['tables'])) {
-    foreach ($raw['tables'] as $code => $item) {
-        if (!is_string($code) || $code === '' || strlen($code) > 32 || !is_array($item)) continue;
-        $shape = in_array($item['shape'] ?? '', $allowedShapes, true) ? $item['shape'] : 'square';
-        $rot = ((int)($item['rot'] ?? 0) === 90) ? 90 : 0;
-        $cleanTables[$code] = [
-            'x'     => clampCoord($item['x'] ?? 50),
-            'y'     => clampCoord($item['y'] ?? 50),
-            'shape' => $shape,
-            'rot'   => $rot,
-        ];
+$cleanFloors = [];
+if (isset($raw['floors']) && is_array($raw['floors']) && count($raw['floors']) > 0) {
+    $idx = 0;
+    $seenIds = [];
+    foreach ($raw['floors'] as $fl) {
+        if ($idx >= 6 || !is_array($fl)) continue;
+        $san = sanitizeFloor($fl, $idx);
+        if (isset($seenIds[$san['id']])) $san['id'] .= '_' . ($idx + 1);
+        $seenIds[$san['id']] = true;
+        $cleanFloors[] = $san;
+        $idx++;
     }
 }
-
-$allowedFixtureTypes = ['bar', 'entrance', 'plant', 'window', 'cashier', 'zone'];
-$cleanFixtures = [];
-if (isset($raw['fixtures']) && is_array($raw['fixtures'])) {
-    $count = 0;
-    foreach ($raw['fixtures'] as $fx) {
-        if ($count >= 30 || !is_array($fx)) continue;
-        $type = in_array($fx['type'] ?? '', $allowedFixtureTypes, true) ? $fx['type'] : 'plant';
-        $id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($fx['id'] ?? 'fx_' . ($count + 1)));
-        if ($id === '') $id = 'fx_' . ($count + 1);
-        $label = trim(mb_substr((string)($fx['label'] ?? ''), 0, 32));
-        $rot = ((int)($fx['rot'] ?? 0) === 90) ? 90 : 0;
-        $cleanFixtures[] = [
-            'id'    => $id,
-            'type'  => $type,
-            'label' => $label,
-            'x'     => clampCoord($fx['x'] ?? 50, 2.0, 98.0),
-            'y'     => clampCoord($fx['y'] ?? 50, 2.0, 98.0),
-            'rot'   => $rot,
-        ];
-        $count++;
-    }
+if (!$cleanFloors) {
+    $cleanFloors[] = sanitizeFloor([
+        'id'       => 'main',
+        'name'     => 'Main Floor',
+        'theme'    => $raw['theme'] ?? 'wood',
+        'tables'   => $raw['tables'] ?? [],
+        'fixtures' => $raw['fixtures'] ?? [],
+    ], 0);
 }
+
+$activeFloor = (string)($raw['activeFloor'] ?? $cleanFloors[0]['id']);
+$validIds = array_column($cleanFloors, 'id');
+if (!in_array($activeFloor, $validIds, true)) $activeFloor = $cleanFloors[0]['id'];
 
 $cleanLayout = [
-    'version'  => 1,
-    'theme'    => $theme,
-    'tables'   => $cleanTables,
-    'fixtures' => $cleanFixtures,
+    'version'     => 2,
+    'activeFloor' => $activeFloor,
+    'floors'      => $cleanFloors,
 ];
 
 $json = json_encode($cleanLayout, JSON_UNESCAPED_UNICODE);

@@ -95,6 +95,24 @@ $statuses=['PENDING'=>staffT('រង់ចាំ'),'PREPARING'=>staffT('កំ�
           <div><span><?= e(staffL("បញ្ចុះតម្លៃ", "Discount")) ?></span><b id="discountTotal">−$0.00</b></div>
           <div class="checkout-payable"><span><?= e(staffT("ត្រូវទូទាត់")) ?></span><strong id="netTotal"><?= usdCents($gross) ?></strong></div>
           <div class="checkout-riel"><span><?= e(staffT("តម្លៃជា KHR")) ?></span><b id="rielTotal"><?= tenderAmount(rielFromCents($gross,$rate),'KHR') ?></b></div>
+          <div class="checkout-split-box" id="splitBillBox">
+            <div class="split-box-head">
+              <span>✂️ <?= e(staffT("ចែកគ្នាគិតលុយ (Split Bill)")) ?></span>
+              <div class="split-pills" id="splitBillPills">
+                <button type="button" class="active" data-split="1">1×</button>
+                <button type="button" data-split="2">÷2</button>
+                <button type="button" data-split="3">÷3</button>
+                <button type="button" data-split="4">÷4</button>
+                <button type="button" data-split="5">÷5</button>
+                <button type="button" data-split="6">÷6</button>
+                <input type="number" id="splitCustom" min="1" max="30" value="1" aria-label="<?= e(staffT("ចំនួននាក់")) ?>" title="<?= e(staffT("ចំនួននាក់")) ?>">
+              </div>
+            </div>
+            <div class="split-box-result" id="splitBillResult" hidden>
+              <span id="splitPerLabel"></span>
+              <strong id="splitPerAmount"></strong>
+            </div>
+          </div>
         </div>
         <fieldset <?= !$ready?'disabled':'' ?>>
           <div class="checkout-field"><label for="discountType"><?= e(staffL("បញ្ចុះតម្លៃ", "Discount")) ?></label><div class="checkout-split"><select id="discountType"><option value="NONE"><?= e(staffT("គ្មាន")) ?></option><option value="PERCENT"><?= e(staffT("ភាគរយ (%)")) ?></option><option value="FIXED"><?= e(staffT("ជាទឹកប្រាក់ USD")) ?></option></select><input id="discountValue" type="text" inputmode="decimal" value="0" aria-label="Discount amount" disabled></div></div>

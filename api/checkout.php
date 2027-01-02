@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/payment.php';
+require_once __DIR__ . '/../config/telegram.php';
 requireServiceAuth(true);
 header('Cache-Control: no-store');
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') jsonResponse(['success'=>false,'message'=>'Method not allowed'],405);
@@ -63,6 +64,7 @@ try {
     $alert = $pdo->prepare("UPDATE service_alerts SET status='RESOLVED',resolved_at=? WHERE table_code=? AND alert_type='REQUEST_BILL' AND status='OPEN'");
     $alert->execute([$paidAt,$tableCode]);
     $pdo->commit();
+    telegramNotifyPayment($pdo, $receipt, $tableCode, (int)$totals['net'], (int)$totals['discount'], (string)$input['method'], (string)$input['currency'], (int)$input['rate'], (string)$cashierName);
     jsonResponse(['success'=>true,'receipt_code'=>$receipt],201);
 } catch (Throwable $error) {
     if ($pdo->inTransaction()) $pdo->rollBack();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/menu_options.php';
+require_once __DIR__ . '/../config/telegram.php';
 
 requireServiceAuth(true);
 header('Cache-Control: no-store');
@@ -143,6 +144,7 @@ try {
 
     markTableOccupied($pdo, $tableCode);
     $pdo->commit();
+    telegramNotifyOrder($pdo, $orderCode, $tableCode, $validatedItems, $totalAmount, $customerNote, true);
 
     jsonResponse([
         'success'      => true,

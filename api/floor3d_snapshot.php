@@ -84,6 +84,25 @@ $count = count($diningTables);
 $cols = $count <= 4 ? 2 : ($count <= 9 ? 3 : 4);
 $rows = max(1, (int)ceil($count / max(1, $cols)));
 
+$savedTablesMap = [];
+if (is_array($savedLayout)) {
+    if (!empty($savedLayout['floors']) && is_array($savedLayout['floors'])) {
+        $activeFloorId = (string)($savedLayout['activeFloor'] ?? '');
+        foreach ($savedLayout['floors'] as $fl) {
+            if (!is_array($fl) || empty($fl['tables']) || !is_array($fl['tables'])) continue;
+            $isActiveFl = $activeFloorId !== '' && (string)($fl['id'] ?? '') === $activeFloorId;
+            foreach ($fl['tables'] as $tCode => $tCfg) {
+                if (!is_array($tCfg)) continue;
+                if ($isActiveFl || !isset($savedTablesMap[$tCode])) {
+                    $savedTablesMap[$tCode] = $tCfg;
+                }
+            }
+        }
+    } elseif (!empty($savedLayout['tables']) && is_array($savedLayout['tables'])) {
+        $savedTablesMap = $savedLayout['tables'];
+    }
+}
+
 foreach ($diningTables as $idx => $tbl) {
     $id = (int)$tbl['id'];
     $code = (string)$tbl['table_code'];
@@ -91,11 +110,11 @@ foreach ($diningTables as $idx => $tbl) {
     $tblOrders = $ordersByTable[$code] ?? [];
     $tblAlerts = $alertsByTable[$code] ?? [];
 
-    // Resolve coordinates from saved floor_layouts or auto-grid
-    if (isset($savedLayout['tables'][$code]) && is_array($savedLayout['tables'][$code])) {
-        $pctX = (float)($savedLayout['tables'][$code]['x'] ?? 50.0);
-        $pctY = (float)($savedLayout['tables'][$code]['y'] ?? 50.0);
-        $round = ($savedLayout['tables'][$code]['shape'] ?? '') === 'round';
+    // Resolve coordinates from saved floor_layouts (v2 multi-floor or v1) or auto-grid
+    if (isset($savedTablesMap[$code]) && is_array($savedTablesMap[$code])) {
+        $pctX = (float)($savedTablesMap[$code]['x'] ?? 50.0);
+        $pctY = (float)($savedTablesMap[$code]['y'] ?? 50.0);
+        $round = ($savedTablesMap[$code]['shape'] ?? '') === 'round';
     } else {
         $r = intdiv($idx, $cols);
         $c = $idx % $cols;

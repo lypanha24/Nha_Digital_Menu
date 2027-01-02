@@ -9,3 +9,10 @@ Thumbs.db
 # Local uploaded menu images (keep folder tracked)
 uploads/menu/*
 !uploads/menu/.gitkeep
+
+# Python Desktop App build artifacts
+desktop/build/
+desktop/dist/
+desktop/installer_output/
+desktop/*.spec
+desktop/__pycache__/

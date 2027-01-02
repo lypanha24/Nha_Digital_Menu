@@ -42,11 +42,11 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
   <div id="soundBanner" class="sound-banner" role="status" hidden><?= e(staffT("មានកម្ម៉ង់ ឬសំណើកំពុងរង់ចាំ។ សូមចុចបើកសំឡេងដើម្បីទទួលការជូនដំណឹង។")) ?></div>
 
   <?php if (!$kitchen): ?>
-  <section class="service-metrics" aria-label="<?= e(staffT("ស្ថានភាពសរុប")) ?>">
-    <div class="service-metric"><span><?= e(staffT("តុទំនេរ")) ?></span><strong id="countFreeTables">—</strong><small class="metric-free">● Available</small></div>
-    <div class="service-metric"><span><?= e(staffT("តុកំពុងប្រើ")) ?></span><strong id="countOccupiedTables">—</strong><small class="metric-busy">● Occupied</small></div>
-    <div class="service-metric"><span><?= e(staffT("កម្ម៉ង់រង់ចាំ")) ?></span><strong id="metricPending">—</strong><small class="metric-pending">● Pending</small></div>
-    <div class="service-metric"><span><?= e(staffT("សំណើភ្ញៀវ")) ?></span><strong id="metricAlerts">—</strong><small class="metric-alert">● Service requests</small></div>
+  <section class="service-metrics" id="serviceMetrics" aria-label="<?= e(staffT("ស្ថានភាពសរុប")) ?>">
+    <button type="button" class="service-metric metric-btn" data-floor-filter="free" aria-pressed="false"><span><?= e(staffT("តុទំនេរ")) ?></span><strong id="countFreeTables">—</strong><small class="metric-free">● Available</small></button>
+    <button type="button" class="service-metric metric-btn" data-floor-filter="occupied" aria-pressed="false"><span><?= e(staffT("តុកំពុងប្រើ")) ?></span><strong id="countOccupiedTables">—</strong><small class="metric-busy">● Occupied</small></button>
+    <button type="button" class="service-metric metric-btn" data-floor-filter="pending" aria-pressed="false"><span><?= e(staffT("កម្ម៉ង់រង់ចាំ")) ?></span><strong id="metricPending">—</strong><small class="metric-pending">● Pending</small></button>
+    <button type="button" class="service-metric metric-btn" data-floor-filter="alert" aria-pressed="false"><span><?= e(staffT("សំណើភ្ញៀវ")) ?></span><strong id="metricAlerts">—</strong><small class="metric-alert">● Service requests</small></button>
   </section>
 
   <section id="alertsSection" class="service-section" hidden>
@@ -81,6 +81,8 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
         </div>
       </div>
 
+      <div class="floor3d-floors-bar" id="floor3dFloorsBar" hidden></div>
+
       <div class="floor3d-editor" id="floor3dEditor" hidden>
         <div class="floor3d-editor-row">
           <span class="floor3d-editor-label"><?= e(staffT("កម្រាលហាង")) ?>:</span>
@@ -102,6 +104,7 @@ $title = $kitchen ? staffL('ផ្ទាំងផ្ទះបាយ','Kitchen Di
             <button type="button" data-add-fixture="zone">🏷️ <?= e(staffT("តំបន់")) ?></button>
           </div>
           <div class="floor3d-editor-actions">
+            <button type="button" class="floor3d-act-btn" id="floor3dUndoBtn" disabled title="Ctrl+Z">↶ <?= e(staffT("ត្រឡប់វិញ")) ?></button>
             <button type="button" class="floor3d-act-btn" id="floor3dResetBtn"><?= e(staffT("លំនាំដើម")) ?></button>
             <button type="button" class="floor3d-act-btn" id="floor3dCancelBtn"><?= e(staffT("បោះបង់")) ?></button>
             <button type="button" class="floor3d-act-btn primary" id="floor3dSaveBtn">✓ <?= e(staffT("រក្សាទុកប្លង់")) ?></button>

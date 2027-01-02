@@ -1,0 +1,13 @@
+{
+  "app_title": "Nha Digital Menu — Desktop",
+  "base_url": "http://localhost/Degital%20Menu",
+  "start_page": "/service/dashboard",
+  "auto_start_xampp": true,
+  "xampp_dir": "C:\\xampp",
+  "close_to_tray": true,
+  "default_printer": "",
+  "zoom_percent": 100,
+  "width": 1380,
+  "height": 860,
+  "fullscreen": false
+}

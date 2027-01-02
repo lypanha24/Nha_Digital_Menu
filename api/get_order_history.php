@@ -67,7 +67,40 @@ $amounts = $pdo->prepare(
 );
 $amounts->execute($filter);
 
+$tableBillStmt = $pdo->prepare(
+    "SELECT o.order_code, o.customer_ref, i.item_name_km, i.item_name_en, i.quantity, i.unit_price,
+            i.subtotal, i.item_note, i.options_json
+     FROM orders o JOIN order_items i ON i.order_id = o.id
+     WHERE o.table_code = ? AND o.status IN ('PENDING','PREPARING','READY','SERVED')
+     ORDER BY o.id, i.id"
+);
+$tableBillStmt->execute([$table['table_code']]);
+$tableBillItems = [];
+foreach ($tableBillStmt->fetchAll() as $row) {
+    $row['options'] = orderOptionSnapshot($row['options_json']);
+    $row['is_mine'] = hash_equals($ref, (string)($row['customer_ref'] ?? ''));
+    unset($row['options_json'], $row['customer_ref']);
+    $tableBillItems[] = $row;
+}
+
+$tableAggStmt = $pdo->prepare(
+    "SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS unpaid
+     FROM orders WHERE table_code = ? AND status IN ('PENDING','PREPARING','READY','SERVED')"
+);
+$tableAggStmt->execute([$table['table_code']]);
+$tableAgg = $tableAggStmt->fetch();
+
 $totals = $amounts->fetch();
 $pdo->commit();
 
-jsonResponse(['success'=>true, 'table'=>$table, 'exchange_rate'=>shopExchangeRate($pdo), 'orders'=>$orders, 'bill_items'=>$items, 'totals'=>$totals]);
+jsonResponse([
+    'success'           => true,
+    'table'             => $table,
+    'exchange_rate'     => shopExchangeRate($pdo),
+    'orders'            => $orders,
+    'bill_items'        => $items,
+    'table_bill_items'  => $tableBillItems,
+    'table_unpaid'      => round((float)($tableAgg['unpaid'] ?? 0), 2),
+    'table_order_count' => (int)($tableAgg['cnt'] ?? 0),
+    'totals'            => $totals,
+]);

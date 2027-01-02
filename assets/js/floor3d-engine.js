@@ -255,7 +255,9 @@
       const x = t.wx, z = t.wz;
       const shape = t.shape || 'square';
       const rot = t.rot === 90 ? Math.PI / 2 : 0;
-      const seats = clamp(Number(t.seats) || 4, 2, 8);
+      const chairsCount = t.chairs != null
+        ? clamp(Math.floor(Number(t.chairs)), 0, 8)
+        : clamp(Number(t.seats) || 4, 0, 8);
       const isRound = shape === 'round';
       const isWide = shape === 'wide';
       const topColor = isRound ? pal.tableRound : pal.tableRect;
@@ -275,7 +277,7 @@
           cylinder(x, 0.17, z, 0.10, 1.00, '#756655', 12);
           cylinder(x, 1.16, z, 0.94, 0.14, topColor, 26);
         }
-        const nChairs = Math.min(seats, 4);
+        const nChairs = Math.min(chairsCount, 6);
         for (let i = 0; i < nChairs; i++) {
           const a = rot + (i * TAU) / nChairs;
           const cxPos = x + Math.cos(a) * 1.15;
@@ -306,46 +308,52 @@
       }
 
       if (isWide) {
-        const sideCols = seats >= 8 ? [-0.82, 0, 0.82] : [-0.58, 0.58];
-        sideCols.forEach(sx => {
-          const topC = local(sx, -1.08);
-          const botC = local(sx, 1.08);
-          chair(topC[0], topC[1], rot, chairColor);
-          chair(botC[0], botC[1], rot + Math.PI, chairColor);
+        const slots = chairsCount >= 7
+          ? [
+              [-0.82, -1.08, 0, -0.82, -0.42], [0, -1.08, 0, 0, -0.42], [0.82, -1.08, 0, 0.82, -0.42],
+              [-0.82, 1.08, Math.PI, -0.82, 0.42], [0, 1.08, Math.PI, 0, 0.42], [0.82, 1.08, Math.PI, 0.82, 0.42],
+              [-w / 2 - 0.36, 0, Math.PI / 2, -0.95, 0], [w / 2 + 0.36, 0, -Math.PI / 2, 0.95, 0]
+            ]
+          : [
+              [-0.58, -1.08, 0, -0.58, -0.42], [0.58, 1.08, Math.PI, 0.58, 0.42],
+              [0.58, -1.08, 0, 0.58, -0.42], [-0.58, 1.08, Math.PI, -0.58, 0.42],
+              [-w / 2 - 0.36, 0, Math.PI / 2, -0.95, 0], [w / 2 + 0.36, 0, -Math.PI / 2, 0.95, 0]
+            ];
+        for (let i = 0; i < Math.min(chairsCount, slots.length); i++) {
+          const [cxOff, czOff, cRot, pxOff, pzOff] = slots[i];
+          const cp = local(cxOff, czOff);
+          chair(cp[0], cp[1], rot + cRot, chairColor);
           if (!lowGeometry && t.occupied) {
-            const ps1 = local(sx, -0.42);
-            const ps2 = local(sx, 0.42);
-            placeSetting(ps1[0], ps1[1], rot);
-            placeSetting(ps2[0], ps2[1], rot + Math.PI);
+            const ps = local(pxOff, pzOff);
+            placeSetting(ps[0], ps[1], rot + cRot);
           }
-        });
-        const leftC = local(-w / 2 - 0.36, 0);
-        const rightC = local(w / 2 + 0.36, 0);
-        chair(leftC[0], leftC[1], rot + Math.PI / 2, chairColor);
-        chair(rightC[0], rightC[1], rot - Math.PI / 2, chairColor);
+        }
         if (!lowGeometry) {
           const c1 = local(-0.55, 0), c2 = local(0.55, 0);
           centerpiece(c1[0], c1[1]);
           centerpiece(c2[0], c2[1]);
         }
       } else {
-        const cTop = local(0, -1.12), cBot = local(0, 1.12);
-        const cLeft = local(-1.18, 0), cRight = local(1.18, 0);
-        if (seats >= 3) {
-          chair(cTop[0], cTop[1], rot, chairColor);
-          chair(cBot[0], cBot[1], rot + Math.PI, chairColor);
-        }
-        chair(cLeft[0], cLeft[1], rot + Math.PI / 2, chairColor);
-        chair(cRight[0], cRight[1], rot - Math.PI / 2, chairColor);
-        if (!lowGeometry) {
-          if (t.occupied) {
-            for (const [px, pz, pa] of [[0, -0.42, 0], [0, 0.42, Math.PI], [-0.60, 0, Math.PI / 2], [0.60, 0, -Math.PI / 2]]) {
-              const sp = local(px, pz);
-              placeSetting(sp[0], sp[1], rot + pa);
-            }
+        const slots = chairsCount > 4
+          ? [
+              [-0.45, -1.12, 0, -0.45, -0.42], [0.45, -1.12, 0, 0.45, -0.42],
+              [-0.45, 1.12, Math.PI, -0.45, 0.42], [0.45, 1.12, Math.PI, 0.45, 0.42],
+              [-1.18, 0, Math.PI / 2, -0.60, 0], [1.18, 0, -Math.PI / 2, 0.60, 0]
+            ]
+          : [
+              [-1.18, 0, Math.PI / 2, -0.60, 0], [1.18, 0, -Math.PI / 2, 0.60, 0],
+              [0, -1.12, 0, 0, -0.42], [0, 1.12, Math.PI, 0, 0.42]
+            ];
+        for (let i = 0; i < Math.min(chairsCount, slots.length); i++) {
+          const [cxOff, czOff, cRot, pxOff, pzOff] = slots[i];
+          const cp = local(cxOff, czOff);
+          chair(cp[0], cp[1], rot + cRot, chairColor);
+          if (!lowGeometry && t.occupied) {
+            const ps = local(pxOff, pzOff);
+            placeSetting(ps[0], ps[1], rot + cRot);
           }
-          centerpiece(x, z);
         }
+        if (!lowGeometry) centerpiece(x, z);
       }
     }
 
@@ -371,7 +379,7 @@
       box(x, 1.04, z, 5.04, 0.14, 1.0, pal.barTop, rot);
       for (let sx = -2.1; sx <= 2.1; sx += lowGeometry ? 0.95 : 0.28) {
         const sp = worldPoint(sx, 0.15, 0.43, x, z, rot);
-        box(sp[0], 0.15, sp[1], 0.07, 0.84, 0.05, pal.barSlat, rot);
+        box(sp[0], 0.15, sp[2], 0.07, 0.84, 0.05, pal.barSlat, rot);
       }
       for (let cxOff = -1.4; cxOff <= 1.5; cxOff += lowGeometry ? 1.4 : 0.72) {
         const cp = worldPoint(cxOff, 0, -0.02, x, z, rot);
@@ -501,8 +509,9 @@
       for (const t of tableModels) {
         const st = STATUS_PALETTE[t.status] || STATUS_PALETTE.free;
         const isSel = t.code === selectedCode || (editing && editSelected?.kind === 'table' && editSelected.id === t.code);
-        const rx = t.shape === 'wide' ? 2.15 : 1.72;
-        const rz = t.shape === 'wide' ? 1.65 : 1.56;
+        const wideRot = t.shape === 'wide' && t.rot === 90;
+        const rx = t.shape === 'wide' ? (wideRot ? 1.65 : 2.15) : 1.72;
+        const rz = t.shape === 'wide' ? (wideRot ? 2.15 : 1.65) : 1.56;
         if (isSel || t.status !== 'free') {
           groundEllipse2D(t.wx, t.wz, rx, rz, st.color + (isSel ? '3A' : '1E'));
           const pts = [];
@@ -582,8 +591,9 @@
       for (const t of tableModels) {
         const st = STATUS_PALETTE[t.status] || STATUS_PALETTE.free;
         const isSel = t.code === selectedCode || (editing && editSelected?.kind === 'table' && editSelected.id === t.code);
-        const rx = t.shape === 'wide' ? 2.15 : 1.74;
-        const rz = t.shape === 'wide' ? 1.65 : 1.58;
+        const wideRot = t.shape === 'wide' && t.rot === 90;
+        const rx = t.shape === 'wide' ? (wideRot ? 1.65 : 2.15) : 1.74;
+        const rz = t.shape === 'wide' ? (wideRot ? 2.15 : 1.65) : 1.58;
         if (isSel || t.status !== 'free') {
           meshEllipse(out, t.wx, 0.021, t.wz, rx, rz, st.color + (isSel ? '3A' : '1E'));
           meshRing(out, t.wx, 0.026, t.wz, rx - 0.04, rz - 0.04, isSel ? 0.075 : 0.038, st.color);
@@ -782,43 +792,86 @@
       });
     }
 
+    // Smooth 60fps camera glide animation (cubic ease-out, shortest-arc yaw)
+    let camAnimId = 0;
+    let camTarget = { angle, elevation: camElevation, zoom };
+    function cancelCameraAnim() {
+      if (camAnimId) { cancelAnimationFrame(camAnimId); camAnimId = 0; }
+      camTarget = { angle, elevation: camElevation, zoom };
+    }
+    function animateCameraTo(nextAngle, nextElevation, nextZoom, duration = 280) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const targetA = wrapAngle(nextAngle);
+      const targetE = clamp(nextElevation, MIN_ELEVATION, MAX_ELEVATION);
+      const targetZ = clamp(nextZoom, 0.68, 1.95);
+      camTarget = { angle: targetA, elevation: targetE, zoom: targetZ };
+      if (reduced || duration <= 0) {
+        cancelCameraAnim();
+        angle = targetA; camElevation = targetE; zoom = targetZ;
+        scheduleDraw();
+        return;
+      }
+      if (camAnimId) cancelAnimationFrame(camAnimId);
+      const startA = angle, startE = camElevation, startZ = zoom;
+      let diffA = targetA - startA;
+      if (diffA > Math.PI) diffA -= TAU;
+      if (diffA < -Math.PI) diffA += TAU;
+      const startTime = performance.now();
+      const tick = now => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        angle = wrapAngle(startA + diffA * ease);
+        camElevation = startE + (targetE - startE) * ease;
+        zoom = startZ + (targetZ - startZ) * ease;
+        draw();
+        if (t < 1) camAnimId = requestAnimationFrame(tick);
+        else { camAnimId = 0; angle = targetA; camElevation = targetE; zoom = targetZ; draw(); }
+      };
+      camAnimId = requestAnimationFrame(tick);
+    }
+
+    function applyEditDragMove(kind, id, rawRef, nodeEl, clientX, clientY, shiftKey, rect) {
+      camera();
+      const pt = unprojectGround(clientX - rect.left, clientY - rect.top);
+      const step = shiftKey ? 1 : 2;
+      const nextPctX = clamp(Math.round(worldToPctX(pt.x) / step) * step, 6, 94);
+      const nextPctY = clamp(Math.round(worldToPctZ(pt.z) / step) * step, 6, 94);
+      if (rawRef.x !== nextPctX || rawRef.y !== nextPctY) {
+        rawRef.x = nextPctX;
+        rawRef.y = nextPctY;
+        const nwX = pctToWorldX(nextPctX);
+        const nwZ = pctToWorldZ(nextPctY);
+        if (nodeEl) { nodeEl.dataset.wx = String(nwX); nodeEl.dataset.wz = String(nwZ); }
+        if (kind === 'table') {
+          const tm = tableModels.find(m => m.code === id);
+          if (tm) { tm.wx = nwX; tm.wz = nwZ; }
+        } else {
+          const fm = fixtureModels.find(m => m.id === id);
+          if (fm) { fm.wx = nwX; fm.wz = nwZ; }
+        }
+        invalidateMesh();
+        scheduleDraw();
+      }
+    }
+
     function attachEditDrag(btn, kind, id, rawRef) {
       btn.addEventListener('pointerdown', e => {
         if (!editing || (e.pointerType === 'mouse' && e.button !== 0)) return;
         e.preventDefault();
         e.stopPropagation();
+        cancelCameraAnim();
         const rect = scene.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         try { btn.setPointerCapture(e.pointerId); } catch {}
         btn.classList.add('is-dragging');
-        let moved = false;
+        let moved = false, snapshotTaken = false;
         const startX = e.clientX, startY = e.clientY;
 
         const onMove = ev => {
           if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) moved = true;
           if (!moved) return;
-          camera();
-          const pt = unprojectGround(ev.clientX - rect.left, ev.clientY - rect.top);
-          const step = ev.shiftKey ? 1 : 2;
-          const nextPctX = clamp(Math.round(worldToPctX(pt.x) / step) * step, 6, 94);
-          const nextPctY = clamp(Math.round(worldToPctZ(pt.z) / step) * step, 6, 94);
-          if (rawRef.x !== nextPctX || rawRef.y !== nextPctY) {
-            rawRef.x = nextPctX;
-            rawRef.y = nextPctY;
-            const nwX = pctToWorldX(nextPctX);
-            const nwZ = pctToWorldZ(nextPctY);
-            btn.dataset.wx = String(nwX);
-            btn.dataset.wz = String(nwZ);
-            if (kind === 'table') {
-              const tm = tableModels.find(m => m.code === id);
-              if (tm) { tm.wx = nwX; tm.wz = nwZ; }
-            } else {
-              const fm = fixtureModels.find(m => m.id === id);
-              if (fm) { fm.wx = nwX; fm.wz = nwZ; }
-            }
-            invalidateMesh();
-            scheduleDraw();
-          }
+          if (!snapshotTaken) { snapshotTaken = true; options.onEditBeforeChange?.(); }
+          applyEditDragMove(kind, id, rawRef, btn, ev.clientX, ev.clientY, ev.shiftKey, rect);
         };
 
         const onUp = () => {
@@ -838,7 +891,6 @@
     function renderLabels() {
       labelsEl.replaceChildren();
 
-      // Render fixture tags (in edit mode all fixtures are draggable handles; in live mode show Zone / Bar / Entrance labels cleanly)
       fixtureModels.forEach(fx => {
         const showInLive = fx.type === 'zone' || fx.type === 'bar' || fx.type === 'entrance' || fx.type === 'cashier';
         if (!editing && !showInLive) return;
@@ -861,18 +913,18 @@
         labelsEl.append(tag);
       });
 
-      // Render interactive 3D table badges
       tableModels.forEach(t => {
         const pal = STATUS_PALETTE[t.status] || STATUS_PALETTE.free;
         const isSel = !editing && t.code === selectedCode;
         const isEditSel = editing && editSelected?.kind === 'table' && editSelected.id === t.code;
+        const isDimmed = !editing && (t.status === 'disabled' || t.dimmed);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'lsp-table-label' +
           (isSel ? ' selected' : '') +
           (isEditSel ? ' is-edit-selected' : '') +
-          (t.status === 'new' || t.status === 'alert' ? ' pulse-alert' : '') +
-          (t.status === 'disabled' ? ' dimmed' : '');
+          (!isDimmed && (t.status === 'new' || t.status === 'alert') ? ' pulse-alert' : '') +
+          (isDimmed ? ' dimmed' : '');
         btn.dataset.wpos = '1';
         btn.dataset.tableCode = t.code;
         btn.dataset.wx = String(t.wx);
@@ -882,9 +934,10 @@
         btn.style.setProperty('--label-dark', pal.dark);
         btn.style.setProperty('--label-soft', pal.soft);
         btn.setAttribute('aria-label', `${t.code} ${t.statusLabel}`);
+        const totalHtml = t.totalLabel ? `<span class="lsp-total-tag">${escapeHTML(t.totalLabel)}</span>` : '';
         btn.innerHTML =
           `<b>${escapeHTML(t.code)}${t.badge ? ` <span class="lsp-badge-pill">${escapeHTML(t.badge)}</span>` : ''}</b>` +
-          `<small><span class="wide-status">${escapeHTML(t.statusLabel)}</span><span class="compact-status">${escapeHTML(t.shortLabel)}</span></small>`;
+          `<small><span class="wide-status">${escapeHTML(t.statusLabel)}</span><span class="compact-status">${escapeHTML(t.shortLabel)}</span>${totalHtml}</small>`;
 
         if (editing && t.raw) {
           attachEditDrag(btn, 'table', t.code, t.raw);
@@ -915,7 +968,17 @@
       draw();
     }
 
-    // Orbit & Pinch-Zoom Pointer Handling on Scene Background
+    function hitTestTable(sx, sy) {
+      let best = null, bestDist = Infinity;
+      for (const t of tableModels) {
+        const p = project([t.wx, 1.15, t.wz]);
+        const d = Math.hypot(sx - p.x, sy - p.y);
+        if (d < bestDist) { bestDist = d; best = t; }
+      }
+      return best && bestDist < scale * 1.65 ? best : null;
+    }
+
+    // Orbit, Pinch-Zoom & Direct-Canvas Edit Drag Pointer Handling
     let orbitGesture = null, suppressTapUntil = 0;
     const pointers = new Map();
     const point = e => ({ x: e.clientX, y: e.clientY });
@@ -925,8 +988,25 @@
     scene.addEventListener('pointerdown', e => {
       if (e.target.closest('button')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      cancelCameraAnim();
       pointers.set(e.pointerId, point(e));
       if (pointers.size === 1) {
+        // In Edit Mode, allow grabbing & dragging a 3D table body directly on the canvas!
+        if (editing) {
+          const rect = scene.getBoundingClientRect();
+          const hit = hitTestTable(e.clientX - rect.left, e.clientY - rect.top);
+          if (hit && hit.raw) {
+            const escCode = window.CSS && CSS.escape ? CSS.escape(hit.code) : hit.code;
+            const labelNode = labelsEl.querySelector(`[data-table-code="${escCode}"]`);
+            if (labelNode) labelNode.classList.add('is-dragging');
+            capture(e.pointerId);
+            orbitGesture = {
+              type: 'edit-table', table: hit, labelNode, rect,
+              x: e.clientX, y: e.clientY, moved: false, snapshotTaken: false
+            };
+            return;
+          }
+        }
         orbitGesture = { type: 'drag', x: e.clientX, y: e.clientY, angle, elevation: camElevation, moved: false };
       } else if (pointers.size === 2) {
         const [a, b] = pointers.values();
@@ -942,7 +1022,16 @@
       if (pointers.size >= 2 && orbitGesture.type === 'pinch') {
         const [a, b] = pointers.values();
         zoom = clamp((orbitGesture.zoom * dist(a, b)) / orbitGesture.distance, 0.68, 1.95);
+        camTarget.zoom = zoom;
         scheduleDraw();
+        return;
+      }
+      if (orbitGesture.type === 'edit-table') {
+        const dx = e.clientX - orbitGesture.x, dy = e.clientY - orbitGesture.y;
+        if (!orbitGesture.moved && Math.hypot(dx, dy) > 4) orbitGesture.moved = true;
+        if (!orbitGesture.moved) return;
+        if (!orbitGesture.snapshotTaken) { orbitGesture.snapshotTaken = true; options.onEditBeforeChange?.(); }
+        applyEditDragMove('table', orbitGesture.table.code, orbitGesture.table.raw, orbitGesture.labelNode, e.clientX, e.clientY, e.shiftKey, orbitGesture.rect);
         return;
       }
       if (orbitGesture.type !== 'drag') return;
@@ -956,15 +1045,24 @@
       if (orbitGesture.moved && viewMode === '3d') {
         angle = wrapAngle(orbitGesture.angle + dx * 0.0125);
         camElevation = clamp(orbitGesture.elevation - dy * 0.005, MIN_ELEVATION, MAX_ELEVATION);
+        camTarget.angle = angle;
+        camTarget.elevation = camElevation;
         scheduleDraw();
       }
     });
 
     function endPointer(e, cancel = false) {
       if (!pointers.has(e.pointerId)) return;
-      const wasTap = orbitGesture?.type === 'drag' && !orbitGesture.moved && !cancel;
-      const moved = orbitGesture?.moved;
+      const gesture = orbitGesture;
+      const wasTap = gesture?.type === 'drag' && !gesture.moved && !cancel;
+      const moved = gesture?.moved;
       pointers.delete(e.pointerId);
+      if (gesture?.type === 'edit-table') {
+        if (gesture.labelNode) gesture.labelNode.classList.remove('is-dragging');
+        orbitGesture = null;
+        options.onEditSelect?.('table', gesture.table.code);
+        return;
+      }
       if (pointers.size === 1) {
         const p = pointers.values().next().value;
         orbitGesture = { type: 'drag', x: p.x, y: p.y, angle, elevation: camElevation, moved: true };
@@ -973,14 +1071,8 @@
       if (pointers.size > 1) return;
       if (wasTap && !editing) {
         const rect = scene.getBoundingClientRect();
-        const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
-        let best = null, bestDist = Infinity;
-        for (const t of tableModels) {
-          const p = project([t.wx, 1.2, t.wz]);
-          const d = Math.hypot(sx - p.x, sy - p.y);
-          if (d < bestDist) { bestDist = d; best = t.code; }
-        }
-        if (best && bestDist < scale * 1.65) options.onSelectTable?.(best);
+        const hit = hitTestTable(e.clientX - rect.left, e.clientY - rect.top);
+        if (hit) options.onSelectTable?.(hit.code);
       }
       if (moved) suppressTapUntil = performance.now() + 140;
       orbitGesture = null;
@@ -1001,8 +1093,10 @@
     let wheelTimer;
     scene.addEventListener('wheel', e => {
       e.preventDefault();
+      cancelCameraAnim();
       wheelMoving = true;
       zoom = clamp(zoom + (e.deltaY < 0 ? 0.09 : -0.09), 0.68, 1.95);
+      camTarget.zoom = zoom;
       scheduleDraw();
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => { wheelMoving = false; scheduleDraw(); }, 140);
@@ -1024,14 +1118,17 @@
         tableModels = (state.tables || []).map(t => ({
           code: t.code,
           seats: Number(t.seats) || 4,
+          chairs: t.chairs != null ? clamp(Math.floor(Number(t.chairs)), 0, 8) : null,
           shape: t.shape || 'square',
           rot: Number(t.rot) === 90 ? 90 : 0,
           wx: pctToWorldX(t.x ?? 50),
           wz: pctToWorldZ(t.y ?? 50),
           occupied: Boolean(t.occupied),
+          dimmed: Boolean(t.dimmed),
           status: t.status || 'free',
           statusLabel: t.statusLabel || '',
           shortLabel: t.shortLabel || '',
+          totalLabel: t.totalLabel || '',
           badge: t.badge || '',
           raw: t.raw || null
         }));
@@ -1048,7 +1145,7 @@
 
         const geomSig = JSON.stringify([
           nextTheme,
-          tableModels.map(t => [t.code, t.seats, t.shape, t.rot, t.wx, t.wz, t.occupied]),
+          tableModels.map(t => [t.code, t.seats, t.chairs, t.shape, t.rot, t.wx, t.wz, t.occupied]),
           fixtureModels.map(f => [f.id, f.type, f.rot, f.wx, f.wz])
         ]);
         currentTheme = nextTheme;
@@ -1062,31 +1159,25 @@
       },
       setViewMode(next) {
         viewMode = next === '2d' ? '2d' : '3d';
-        camElevation = viewMode === '2d' ? MAX_ELEVATION : DEFAULT_ELEVATION;
-        if (viewMode === '2d') angle = 0;
+        const targetE = viewMode === '2d' ? MAX_ELEVATION : DEFAULT_ELEVATION;
+        const targetA = viewMode === '2d' ? 0 : camTarget.angle;
         renderLabels();
-        scheduleDraw();
+        animateCameraTo(targetA, targetE, camTarget.zoom, 340);
       },
       getViewMode() { return viewMode; },
       rotateBy(delta) {
         if (viewMode === '2d') return;
-        angle = wrapAngle(angle + delta);
-        scheduleDraw();
+        animateCameraTo(camTarget.angle + delta, camTarget.elevation, camTarget.zoom, 240);
       },
       tiltBy(delta) {
         if (viewMode === '2d') return;
-        camElevation = clamp(camElevation + delta, MIN_ELEVATION, MAX_ELEVATION);
-        scheduleDraw();
+        animateCameraTo(camTarget.angle, camTarget.elevation + delta, camTarget.zoom, 240);
       },
       zoomBy(delta) {
-        zoom = clamp(zoom + delta, 0.68, 1.95);
-        scheduleDraw();
+        animateCameraTo(camTarget.angle, camTarget.elevation, camTarget.zoom + delta, 200);
       },
       resetCamera() {
-        angle = 0;
-        zoom = 1;
-        camElevation = viewMode === '2d' ? MAX_ELEVATION : DEFAULT_ELEVATION;
-        scheduleDraw();
+        animateCameraTo(0, viewMode === '2d' ? MAX_ELEVATION : DEFAULT_ELEVATION, 1, 340);
       },
       resize
     };

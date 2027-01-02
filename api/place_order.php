@@ -9,6 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/menu_options.php';
+require_once __DIR__ . '/../config/telegram.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'message' => 'Method not allowed'], 405);
@@ -144,6 +145,7 @@ try {
 
     markTableOccupied($pdo, $tableCode);
     $pdo->commit();
+    telegramNotifyOrder($pdo, $orderCode, $tableCode, $validatedItems, $totalAmount, $customerNote, false);
 
     jsonResponse([
         'success'      => true,

@@ -93,14 +93,20 @@ function generateOrderCode(): string
     return 'SB-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
 }
 
-function requireAdminAuth(): void
+function requireAdminAuth(bool $api = false): void
 {
     if (empty($_SESSION['admin_id'])) {
+        if ($api) jsonResponse(['success' => false, 'message' => 'Login required'], 401);
         header('Location: login');
         exit;
     }
-    if (!empty($_SESSION['must_change_password'])) { header('Location: password'); exit; }
+    if (!empty($_SESSION['must_change_password'])) {
+        if ($api) jsonResponse(['success' => false, 'message' => 'Password change required'], 403);
+        header('Location: password');
+        exit;
+    }
     if (($_SESSION['admin_role'] ?? '') !== 'owner') {
+        if ($api) jsonResponse(['success' => false, 'message' => 'Owner access required'], 403);
         header('Location: ../service/dashboard');
         exit;
     }

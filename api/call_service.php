@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../config/telegram.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'message' => 'Method not allowed'], 405);
@@ -70,6 +71,7 @@ $stmt->execute([mb_substr($tableCode, 0, 30), $alertType, $finalMessage]);
 
 $alertId = (int)$pdo->lastInsertId();
 $pdo->commit();
+telegramNotifyAlert($pdo, $tableCode, $alertType, $finalMessage);
 jsonResponse([
     'success'  => true,
     'alert_id' => $alertId,

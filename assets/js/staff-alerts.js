@@ -100,8 +100,9 @@
       osc.connect(gain);gain.connect(audio.destination);osc.start(at);osc.stop(at+step+0.12);
     });
   }
+  function isDesktopApp() { return Boolean(window.pywebview?.api?.notify_desktop); }
   function ring() {
-    if(!online||!wantSound||!audioReady()||document.hidden)return;
+    if(!online||!wantSound||!audioReady()||(document.hidden&&!isDesktopApp()))return;
     if(!orders.length&&!soundCalls().length){nextRing=0;return;}
     if(Date.now()<nextRing)return;
     play(soundCalls().length?'alert':'order');nextRing=Date.now()+8000;
@@ -161,8 +162,34 @@
     if(!count)list.append(el('p','staff-alert-empty',online?window.staffT('មិនមានកម្ម៉ង់ ឬសំណើថ្មីទេ'):window.staffT('កំពុងភ្ជាប់...')));
     syncSound();
   }
+  function notifyDesktopFresh(freshKeys, nextOrders, nextCalls) {
+    if (!isDesktopApp() || !freshKeys.length) return;
+    const newCalls = nextCalls.filter(a => freshKeys.includes('a' + a.id));
+    const newOrders = nextOrders.filter(o => freshKeys.includes('o' + o.id));
+    if (!newCalls.length && !newOrders.length) return;
+    const urgent = newCalls.length > 0;
+    let title = '', body = '';
+    if (newCalls.length === 1 && newOrders.length === 0) {
+      const c = newCalls[0];
+      title = '🔔 ' + window.staffT('តុ ') + c.table_code + ' · ' + (labels[c.alert_type] || c.alert_type);
+      body = c.message || window.staffT('មានសំណើថ្មីពីភ្ញៀវ');
+    } else if (newOrders.length === 1 && newCalls.length === 0) {
+      const o = newOrders[0];
+      title = '🛎 ' + window.staffT('កម្ម៉ង់ថ្មី') + ' · ' + window.staffT('តុ ') + o.table_code;
+      body = (o.order_code || '') + ' — ' + window.staffT('ចុចដើម្បីបើកមើល Order');
+    } else {
+      title = '🔔 ' + window.staffT('មានការជូនដំណឹងថ្មី ') + (newCalls.length + newOrders.length);
+      const parts = [];
+      if (newOrders.length) parts.push(newOrders.length + ' Order');
+      if (newCalls.length) parts.push(newCalls.length + ' ' + window.staffT('សំណើ'));
+      body = parts.join(' · ') + ' — ' + window.staffT('ចុចដើម្បីបើកកម្មវិធី');
+    }
+    try { window.pywebview.api.notify_desktop(title, body, urgent); } catch {}
+  }
+
   function update(incomingOrders,incomingAlerts) {
     if(stopped)return;
+    const wasInitialized = initialized;
     const nextOrders=(incomingOrders||[]).filter(order=>!order.status||order.status==='PENDING');
     const nextCalls=(incomingAlerts||[]).filter(alert=>!alert.status||alert.status==='OPEN');
     const signature=JSON.stringify([nextOrders.map(o=>[o.id,o.table_code,o.order_code]),nextCalls.map(a=>[a.id,a.table_code,a.alert_type,a.message])]);
@@ -174,6 +201,7 @@
     if(fresh.length){
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches && typeof badge.animate==='function') badge.animate([{transform:'scale(.85)'},{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
       nextRing=0;announce.textContent=window.staffT('មានការជូនដំណឹងថ្មី ')+fresh.length;showPanel(true);
+      if (wasInitialized) notifyDesktopFresh(fresh, nextOrders, nextCalls);
     }else if(!keys.size&&!manual)showPanel(false);
     ring();
   }

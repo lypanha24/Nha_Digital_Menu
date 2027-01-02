@@ -13,7 +13,10 @@
   let tableViewMode = '3d';
   let floor3dFlat = false;
   let floorEngine = null;
+  let floorHighlightFilter = '';
   let floorLayout = null, floorDraft = null, floorEditMode = false, floorPreEditFlat = false;
+  let activeFloorId = 'main';
+  let floorUndoStack = [];
   let editSelected = null, floorSaving = false;
   try {
     const savedView = localStorage.getItem('sauber_table_view');
@@ -151,6 +154,9 @@
           orderBtn.setAttribute('aria-label', window.staffT('កម្ម៉ង់ឱ្យតុ') + ' ' + table.table_code);
           actionRow.append(orderBtn);
         }
+        if (busy) {
+          actionRow.append(button('table-move-btn', '⇄ ' + window.staffT('ប្ដូរតុ'), {moveFromTable: table.table_code}));
+        }
         const releaseBlocked = busy && (group.orders.length > 0 || group.alerts.length > 0);
         const action = button('table-action',busy ? window.staffT('សម្គាល់ទំនេរ') : window.staffT('សម្គាល់មានភ្ញៀវ'),{
           tableId:table.id, occupied:String(!busy), mutation:'table-'+table.id
@@ -199,6 +205,9 @@
         renderOrders();
         syncActionAvailability();
       },
+      onEditBeforeChange() {
+        pushFloorUndo();
+      },
       onEditSelect(kind, id) {
         editSelected = { kind, id };
         renderTables3D(tableGroups());
@@ -234,33 +243,69 @@
       tblMap[t.table_code] = { x, y, shape: 'wide', rot: 0 };
     });
     return {
-      version: 1,
-      theme: 'wood',
-      tables: tblMap,
-      fixtures: [
-        { id: 'fx_bar', type: 'bar', label: 'BAR / COUNTER', x: 50, y: 8, rot: 0 },
-        { id: 'fx_entrance', type: 'entrance', label: 'ENTRANCE', x: 50, y: 94, rot: 0 }
+      version: 2,
+      activeFloor: 'main',
+      floors: [
+        {
+          id: 'main',
+          name: window.staffT('ជាន់ផ្ទាល់ដី'),
+          theme: 'wood',
+          tables: tblMap,
+          fixtures: [
+            { id: 'fx_bar', type: 'bar', label: 'BAR / COUNTER', x: 50, y: 8, rot: 0 },
+            { id: 'fx_entrance', type: 'entrance', label: 'ENTRANCE', x: 50, y: 94, rot: 0 }
+          ]
+        }
       ]
     };
   }
 
-  function activeLayoutFor(groups) {
-    const base = floorEditMode && floorDraft ? floorDraft : floorLayout;
+  function normalizeMultiFloor(base, groups) {
     const defaults = buildDefaultLayout(groups);
     if (!base) return defaults;
-    const mergedTables = {};
+    let floors;
+    if (Array.isArray(base.floors) && base.floors.length > 0) {
+      floors = base.floors.map((fl, i) => ({
+        id: fl.id || ('floor_' + (i + 1)),
+        name: fl.name || (i === 0 ? window.staffT('ជាន់ផ្ទាល់ដី') : 'Floor ' + (i + 1)),
+        theme: fl.theme || 'wood',
+        tables: fl.tables && typeof fl.tables === 'object' ? { ...fl.tables } : {},
+        fixtures: Array.isArray(fl.fixtures) ? fl.fixtures.map(fx => ({ ...fx })) : []
+      }));
+    } else {
+      floors = [{
+        id: 'main',
+        name: window.staffT('ជាន់ផ្ទាល់ដី'),
+        theme: base.theme || 'wood',
+        tables: base.tables && typeof base.tables === 'object' ? { ...base.tables } : {},
+        fixtures: Array.isArray(base.fixtures) ? base.fixtures.map(fx => ({ ...fx })) : defaults.floors[0].fixtures
+      }];
+    }
+    // Ensure every active DB table is assigned to at least one floor (defaulting to floor 0)
+    const assigned = new Set();
+    floors.forEach(fl => Object.keys(fl.tables).forEach(c => assigned.add(c)));
     groups.forEach(g => {
       const code = g.table.table_code;
-      mergedTables[code] = base.tables && base.tables[code]
-        ? { ...base.tables[code] }
-        : (defaults.tables[code] || { x: 50, y: 50, shape: defaultShapeFor(g.table), rot: 0 });
+      if (!assigned.has(code)) {
+        floors[0].tables[code] = defaults.floors[0].tables[code] || { x: 50, y: 50, shape: defaultShapeFor(g.table), rot: 0 };
+      }
     });
-    return {
-      version: 1,
-      theme: base.theme || 'wood',
-      tables: mergedTables,
-      fixtures: Array.isArray(base.fixtures) ? base.fixtures : defaults.fixtures
-    };
+    const curId = floors.some(f => f.id === activeFloorId) ? activeFloorId : (floors.some(f => f.id === base.activeFloor) ? base.activeFloor : floors[0].id);
+    activeFloorId = curId;
+    return { version: 2, activeFloor: curId, floors };
+  }
+
+  function activeLayoutFor(groups) {
+    if (floorEditMode && floorDraft) {
+      if (!floorDraft.floors.some(f => f.id === activeFloorId)) activeFloorId = floorDraft.floors[0].id;
+      floorDraft.activeFloor = activeFloorId;
+      return floorDraft;
+    }
+    return normalizeMultiFloor(floorLayout, groups);
+  }
+
+  function currentFloorObj(layout) {
+    return layout.floors.find(f => f.id === activeFloorId) || layout.floors[0];
   }
 
   async function loadFloorLayout() {
@@ -297,13 +342,34 @@
     }
   }
 
+  function syncUndoBtn() {
+    const btn = $('floor3dUndoBtn');
+    if (btn) btn.disabled = floorUndoStack.length === 0;
+  }
+
+  function pushFloorUndo() {
+    if (!floorDraft) return;
+    floorUndoStack.push(JSON.parse(JSON.stringify(floorDraft)));
+    if (floorUndoStack.length > 25) floorUndoStack.shift();
+    syncUndoBtn();
+  }
+
+  function undoFloorEdit() {
+    if (!floorEditMode || !floorUndoStack.length) return;
+    floorDraft = floorUndoStack.pop();
+    syncUndoBtn();
+    renderTables3D(tableGroups());
+  }
+
   function enterFloorEdit() {
     const groups = tableGroups();
     floorDraft = JSON.parse(JSON.stringify(activeLayoutFor(groups)));
+    floorUndoStack = [];
     floorEditMode = true;
     editSelected = null;
     floorPreEditFlat = floor3dFlat;
     floor3dFlat = true;
+    syncUndoBtn();
     syncAngleUI();
     renderTables3D(groups);
   }
@@ -311,8 +377,10 @@
   function exitFloorEdit(keepSaved = true) {
     floorEditMode = false;
     floorDraft = null;
+    floorUndoStack = [];
     editSelected = null;
     floor3dFlat = floorPreEditFlat;
+    syncUndoBtn();
     syncAngleUI();
     if (keepSaved) renderTables3D(tableGroups());
     syncActionAvailability();
@@ -432,6 +500,10 @@
       orderBtn.dataset.uiIcon = 'plus';
       topActions.append(orderBtn);
     }
+    if (busy) {
+      const moveBtn = button('table-move-btn', '⇄ ' + window.staffT('ប្ដូរតុ'), { moveFromTable: table.table_code });
+      topActions.append(moveBtn);
+    }
     if (table.id && (active || busy)) {
       const releaseBlocked = busy && (selectedGroup.orders.length > 0 || selectedGroup.alerts.length > 0);
       const occBtn = button('table-action', busy ? window.staffT('សម្គាល់ទំនេរ') : window.staffT('សម្គាល់មានភ្ញៀវ'), {
@@ -484,6 +556,7 @@
     if (hideDock) return;
     dock.replaceChildren();
 
+    const curFloor = currentFloorObj(layout);
     if (floorEditMode && floorDraft) {
       if (!editSelected) {
         dock.append(el('p', 'floor3d-hint', window.staffT('អូសតុ ឬវត្ថុដើម្បីផ្លាស់ទី • ចុចលើវាដើម្បីប្ដូររូបរាង ឬបង្វិល')));
@@ -491,7 +564,7 @@
       }
       if (editSelected.kind === 'table') {
         const code = editSelected.id;
-        const cfgTbl = floorDraft.tables[code];
+        const cfgTbl = curFloor.tables[code];
         if (!cfgTbl) return;
         const info = el('div', 'floor3d-dock-info');
         info.append(
@@ -508,23 +581,74 @@
           const b = el('button', 'floor3d-insp-btn' + (cfgTbl.shape === sh ? ' active' : ''), lbl);
           b.type = 'button';
           b.addEventListener('click', () => {
+            if (cfgTbl.shape === sh) return;
+            pushFloorUndo();
             cfgTbl.shape = sh;
             renderTables3D(groups);
           });
           tools.append(b);
         });
+        const grp = groups.find(g => g.table.table_code === code);
+        const curChairs = cfgTbl.chairs != null ? Number(cfgTbl.chairs) : (Number(grp?.table?.seats) || 4);
+        const stepper = el('div', 'floor3d-chair-stepper');
+        const minusBtn = el('button', 'floor3d-step-btn', '−');
+        minusBtn.type = 'button';
+        minusBtn.disabled = curChairs <= 0;
+        minusBtn.title = window.staffT('ដកកៅអី');
+        minusBtn.addEventListener('click', () => {
+          pushFloorUndo();
+          cfgTbl.chairs = Math.max(0, curChairs - 1);
+          renderTables3D(groups);
+        });
+        const chairVal = el('span', 'floor3d-chair-val', `🪑 ${curChairs}`);
+        const plusBtn = el('button', 'floor3d-step-btn', '+');
+        plusBtn.type = 'button';
+        plusBtn.disabled = curChairs >= 8;
+        plusBtn.title = window.staffT('បន្ថែមកៅអី');
+        plusBtn.addEventListener('click', () => {
+          pushFloorUndo();
+          cfgTbl.chairs = Math.min(8, curChairs + 1);
+          renderTables3D(groups);
+        });
+        stepper.append(minusBtn, chairVal, plusBtn);
+
         const rotBtn = el('button', 'floor3d-insp-btn', '↻ 90°');
         rotBtn.type = 'button';
         rotBtn.addEventListener('click', () => {
+          pushFloorUndo();
           cfgTbl.rot = cfgTbl.rot === 90 ? 0 : 90;
           renderTables3D(groups);
         });
-        tools.append(rotBtn);
+        tools.append(stepper, rotBtn);
+
+        if (floorDraft.floors.length > 1) {
+          const flSel = document.createElement('select');
+          flSel.className = 'floor3d-insp-select';
+          flSel.title = window.staffT('ប្ដូរជាន់របស់តុ');
+          floorDraft.floors.forEach(fl => {
+            const opt = document.createElement('option');
+            opt.value = fl.id;
+            opt.textContent = fl.name;
+            if (fl.id === curFloor.id) opt.selected = true;
+            flSel.append(opt);
+          });
+          flSel.addEventListener('change', () => {
+            const dest = floorDraft.floors.find(f => f.id === flSel.value);
+            if (!dest || dest.id === curFloor.id) return;
+            pushFloorUndo();
+            dest.tables[code] = { ...cfgTbl };
+            delete curFloor.tables[code];
+            activeFloorId = dest.id;
+            renderTables3D(groups);
+          });
+          tools.append(flSel);
+        }
+
         dock.append(info, tools);
         return;
       }
       if (editSelected.kind === 'fixture') {
-        const fx = (floorDraft.fixtures || []).find(f => f.id === editSelected.id);
+        const fx = (curFloor.fixtures || []).find(f => f.id === editSelected.id);
         if (!fx) return;
         const info = el('div', 'floor3d-dock-info');
         const titleStrong = el('strong', '', fx.label || fx.type.toUpperCase());
@@ -553,13 +677,15 @@
         const rotBtn = el('button', 'floor3d-insp-btn', '↻ 90°');
         rotBtn.type = 'button';
         rotBtn.addEventListener('click', () => {
+          pushFloorUndo();
           fx.rot = fx.rot === 90 ? 0 : 90;
           renderTables3D(groups);
         });
         const delBtn = el('button', 'floor3d-insp-btn danger', '✕ ' + window.staffT('លុប'));
         delBtn.type = 'button';
         delBtn.addEventListener('click', () => {
-          floorDraft.fixtures = floorDraft.fixtures.filter(f => f.id !== fx.id);
+          pushFloorUndo();
+          curFloor.fixtures = curFloor.fixtures.filter(f => f.id !== fx.id);
           editSelected = null;
           renderTables3D(groups);
         });
@@ -589,6 +715,9 @@
       const orderBtn = button('table-order-btn', window.staffT('កម្ម៉ង់'), {staffOrderTable: table.table_code});
       orderBtn.dataset.uiIcon = 'plus';
       actions.append(orderBtn);
+    }
+    if (busy) {
+      actions.append(button('table-move-btn', '⇄ ' + window.staffT('ប្ដូរតុ'), {moveFromTable: table.table_code}));
     }
     if (table.id && (active || busy)) {
       const releaseBlocked = busy && (selectedGroup.orders.length > 0 || selectedGroup.alerts.length > 0);
@@ -639,34 +768,138 @@
     if (!is3D) return;
 
     const layout = activeLayoutFor(groups);
+    const curFloor = currentFloorObj(layout);
+
+    // Render Multi-Floor Tabs Bar (shown whenever there are 2+ floors or in Edit Mode)
+    const floorsBar = $('floor3dFloorsBar');
+    if (floorsBar) {
+      const showFloors = floorEditMode || layout.floors.length > 1;
+      floorsBar.hidden = !showFloors;
+      if (showFloors) {
+        floorsBar.replaceChildren();
+        layout.floors.forEach(fl => {
+          const flCodes = new Set(Object.keys(fl.tables || {}));
+          const flAlerts = groups.filter(g => flCodes.has(g.table.table_code)).reduce((s, g) => s + g.alerts.length, 0);
+          const flOrders = groups.filter(g => flCodes.has(g.table.table_code)).reduce((s, g) => s + g.orders.length, 0);
+          const tab = el('button', 'floor3d-floor-tab' + (fl.id === curFloor.id ? ' active' : ''));
+          tab.type = 'button';
+          tab.textContent = fl.name;
+          if (flAlerts > 0) tab.append(el('span', 'fl-tab-badge is-alert', '🔔' + flAlerts));
+          else if (flOrders > 0) tab.append(el('span', 'fl-tab-badge', String(flOrders)));
+          tab.addEventListener('click', () => {
+            activeFloorId = fl.id;
+            editSelected = null;
+            renderTables3D(groups);
+          });
+          floorsBar.append(tab);
+        });
+        if (floorEditMode && floorDraft) {
+          if (floorDraft.floors.length < 6) {
+            const addFl = el('button', 'floor3d-floor-add', '+ ' + window.staffT('ជាន់ថ្មី'));
+            addFl.type = 'button';
+            addFl.addEventListener('click', () => {
+              pushFloorUndo();
+              const num = floorDraft.floors.length + 1;
+              const newFl = {
+                id: 'floor_' + Date.now().toString(36),
+                name: window.staffT('ជាន់ទី ') + num,
+                theme: 'terrazzo',
+                tables: {},
+                fixtures: [{ id: 'fx_ent_' + num, type: 'entrance', label: 'ENTRANCE', x: 50, y: 94, rot: 0 }]
+              };
+              floorDraft.floors.push(newFl);
+              activeFloorId = newFl.id;
+              editSelected = null;
+              renderTables3D(groups);
+            });
+            floorsBar.append(addFl);
+          }
+          const renameBtn = el('button', 'floor3d-floor-util', '✎ ' + window.staffT('ប្ដូរឈ្មោះ'));
+          renameBtn.type = 'button';
+          renameBtn.addEventListener('click', async () => {
+            let nextName = '';
+            if (window.Swal) {
+              const dark = document.documentElement.dataset.shopMode === 'dark';
+              const res = await Swal.fire({
+                title: window.staffT('ឈ្មោះជាន់/តំបន់ថ្មី'),
+                input: 'text',
+                inputValue: curFloor.name,
+                inputAttributes: { maxlength: '32' },
+                showCancelButton: true,
+                confirmButtonText: window.staffT('រក្សាទុក'),
+                cancelButtonText: window.staffT('បោះបង់'),
+                ...(dark ? { background: '#182437', color: '#f8fafc' } : {})
+              });
+              if (!res.isConfirmed || !res.value || !res.value.trim()) return;
+              nextName = res.value.trim();
+            } else {
+              const ans = window.prompt(window.staffT('ឈ្មោះជាន់/តំបន់ថ្មី'), curFloor.name);
+              if (!ans || !ans.trim()) return;
+              nextName = ans.trim();
+            }
+            pushFloorUndo();
+            curFloor.name = nextName.slice(0, 32);
+            renderTables3D(groups);
+          });
+          floorsBar.append(renameBtn);
+          if (floorDraft.floors.length > 1) {
+            const delFl = el('button', 'floor3d-floor-util danger', '✕ ' + window.staffT('លុបជាន់'));
+            delFl.type = 'button';
+            delFl.addEventListener('click', () => {
+              pushFloorUndo();
+              const fallback = floorDraft.floors.find(f => f.id !== curFloor.id);
+              Object.entries(curFloor.tables || {}).forEach(([c, v]) => { fallback.tables[c] = v; });
+              floorDraft.floors = floorDraft.floors.filter(f => f.id !== curFloor.id);
+              activeFloorId = fallback.id;
+              editSelected = null;
+              renderTables3D(groups);
+            });
+            floorsBar.append(delFl);
+          }
+        }
+      }
+    }
+
     $('floor3dThemePicks')?.querySelectorAll('[data-floor-theme]').forEach(b => {
-      b.classList.toggle('active', b.dataset.floorTheme === (layout.theme || 'wood'));
+      b.classList.toggle('active', b.dataset.floorTheme === (curFloor.theme || 'wood'));
     });
 
     const engine = ensureFloorEngine();
     if (engine) {
-      const tablePayload = groups.map(group => {
+      const floorGroups = groups.filter(g => Object.prototype.hasOwnProperty.call(curFloor.tables, g.table.table_code));
+      const tablePayload = floorGroups.map(group => {
         const { table } = group;
         const vs = tableVisualStatus(group);
-        const cfgTbl = (floorEditMode && floorDraft ? floorDraft.tables[table.table_code] : layout.tables[table.table_code]) ||
-          { x: 50, y: 50, shape: defaultShapeFor(table), rot: 0 };
+        const cfgTbl = curFloor.tables[table.table_code] || { x: 50, y: 50, shape: defaultShapeFor(table), rot: 0 };
+        const tableTotal = group.orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+        const totalLabel = tableTotal > 0 ? amount(tableTotal) : '';
+        let dimmed = false;
+        if (!floorEditMode && floorHighlightFilter) {
+          if (floorHighlightFilter === 'free') dimmed = vs.status !== 'free';
+          else if (floorHighlightFilter === 'occupied') dimmed = !vs.occupied;
+          else if (floorHighlightFilter === 'pending') dimmed = !group.orders.some(o => o.status === 'PENDING');
+          else if (floorHighlightFilter === 'alert') dimmed = group.alerts.length === 0;
+        }
         return {
           code: table.table_code,
           seats: Number(table.seats) || 4,
+          chairs: cfgTbl.chairs != null ? Number(cfgTbl.chairs) : null,
           shape: cfgTbl.shape || defaultShapeFor(table),
           rot: Number(cfgTbl.rot) === 90 ? 90 : 0,
           x: cfgTbl.x,
           y: cfgTbl.y,
           occupied: vs.occupied,
+          dimmed,
           status: vs.status,
           statusLabel: vs.statusLabel,
           shortLabel: vs.shortLabel,
+          totalLabel,
           badge: vs.badge,
-          raw: floorEditMode && floorDraft ? floorDraft.tables[table.table_code] : null
+          raw: floorEditMode && floorDraft ? curFloor.tables[table.table_code] : null
         };
       });
 
-      const sourceFixtures = floorEditMode && floorDraft ? (floorDraft.fixtures || []) : (layout.fixtures || []);
+      const sourceFixtures = curFloor.fixtures || [];
       const fixturePayload = sourceFixtures.map(fx => ({
         id: fx.id,
         type: fx.type,
@@ -678,7 +911,7 @@
       }));
 
       engine.updateState({
-        theme: layout.theme || 'wood',
+        theme: curFloor.theme || 'wood',
         editing: floorEditMode,
         selectedTable,
         editSelected,
@@ -715,7 +948,22 @@
       });
       if (item.item_note) description.append(el('p','ticket-item-note',window.staffT('កំណត់ចំណាំ: ')+item.item_note));
       line.append(qty,description);
-      if (!kitchen) line.append(el('span','ticket-item-price',amount(item.subtotal)));
+      if (!kitchen) {
+        const rightCol = el('div', 'ticket-item-end');
+        rightCol.append(el('span', 'ticket-item-price', amount(item.subtotal)));
+        if (item.id && ['PENDING', 'PREPARING', 'READY', 'SERVED'].includes(order.status)) {
+          const ctrl = el('div', 'ticket-item-edit');
+          const plusItemBtn = button('item-qty-btn', '+', { editItemId: item.id, nextQty: Math.min(99, Number(item.quantity) + 1), mutation: 'item-' + item.id });
+          if (Number(item.quantity) >= 99) plusItemBtn.dataset.blocked = '1';
+          ctrl.append(
+            button('item-qty-btn', '−', { editItemId: item.id, nextQty: Math.max(0, Number(item.quantity) - 1), mutation: 'item-' + item.id }),
+            plusItemBtn,
+            button('item-qty-btn danger', '×', { editItemId: item.id, nextQty: 0, mutation: 'item-' + item.id })
+          );
+          rightCol.append(ctrl);
+        }
+        line.append(rightCol);
+      }
       list.append(line);
     });
     card.append(head,age,list);
@@ -847,20 +1095,22 @@
     }
   }
   async function mutate(key, endpoint, payload) {
-    if (!connected || mutationsInProgress.has(key)) return;
+    if (!connected || mutationsInProgress.has(key)) return false;
     mutationsInProgress.add(key);
     syncActionAvailability();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
+    let ok = false;
     try {
       const response = await fetch('../api/'+endpoint,{
         method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':cfg.csrfToken},
         body:JSON.stringify(payload),signal:controller.signal
       });
-      if (response.status === 401) { redirectLogin(401); return; }
+      if (response.status === 401) { redirectLogin(401); return false; }
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || window.staffT('មិនអាចរក្សាទុកបាន'));
       toast(data.message || window.staffT('រក្សាទុកដោយជោគជ័យ'));
+      ok = true;
     } catch (error) {
       toast(error.name === 'AbortError' ? window.staffT('សំណើចំណាយពេលយូរ សូមពិនិត្យស្ថានភាពម្ដងទៀត') : error.message, true);
     } finally {
@@ -869,6 +1119,7 @@
       syncActionAvailability();
       pollLive();
     }
+    return ok;
   }
   async function confirmCancellation() {
     if (!window.Swal) return window.confirm(window.staffT('តើអ្នកចង់បោះបង់កម្ម៉ង់នេះមែនទេ?'));
@@ -929,8 +1180,10 @@
     });
     $('floor3dCancelBtn')?.addEventListener('click', () => exitFloorEdit(true));
     $('floor3dSaveBtn')?.addEventListener('click', saveFloorLayout);
+    $('floor3dUndoBtn')?.addEventListener('click', undoFloorEdit);
     $('floor3dResetBtn')?.addEventListener('click', () => {
       if (!floorEditMode) return;
+      pushFloorUndo();
       floorDraft = buildDefaultLayout(tableGroups());
       editSelected = null;
       renderTables3D(tableGroups());
@@ -938,16 +1191,21 @@
     $('floor3dThemePicks')?.addEventListener('click', event => {
       const btn = event.target.closest('[data-floor-theme]');
       if (!btn || !floorDraft) return;
-      floorDraft.theme = btn.dataset.floorTheme;
+      const curFl = currentFloorObj(floorDraft);
+      if (curFl.theme === btn.dataset.floorTheme) return;
+      pushFloorUndo();
+      curFl.theme = btn.dataset.floorTheme;
       renderTables3D(tableGroups());
     });
     $('floor3dAddPicks')?.addEventListener('click', event => {
       const btn = event.target.closest('[data-add-fixture]');
       if (!btn || !floorDraft) return;
-      if ((floorDraft.fixtures || []).length >= 30) {
+      const curFl = currentFloorObj(floorDraft);
+      if ((curFl.fixtures || []).length >= 30) {
         toast(window.staffT('វត្ថុតុបតែងដល់កម្រិតអតិបរមាហើយ'), true);
         return;
       }
+      pushFloorUndo();
       const type = btn.dataset.addFixture;
       const defaultLabels = {
         bar: 'BAR / COUNTER',
@@ -965,12 +1223,104 @@
         y: 50,
         rot: 0
       };
-      floorDraft.fixtures = [...(floorDraft.fixtures || []), fx];
+      curFl.fixtures = [...(curFl.fixtures || []), fx];
       editSelected = { kind: 'fixture', id: fx.id };
       renderTables3D(tableGroups());
     });
+
+    function syncMetricFilters() {
+      $('serviceMetrics')?.querySelectorAll('[data-floor-filter]').forEach(card => {
+        const active = card.dataset.floorFilter === floorHighlightFilter;
+        card.classList.toggle('is-filter-active', active);
+        card.setAttribute('aria-pressed', String(active));
+      });
+    }
+    $('serviceMetrics')?.addEventListener('click', event => {
+      const card = event.target.closest('[data-floor-filter]');
+      if (!card || floorEditMode) return;
+      const next = card.dataset.floorFilter;
+      floorHighlightFilter = floorHighlightFilter === next ? '' : next;
+      syncMetricFilters();
+      renderTables3D(tableGroups());
+    });
+
+    // Keyboard shortcuts for Service staff: Esc, F (Full 3D), R (Reset Camera), Ctrl+Z (Undo)
+    document.addEventListener('keydown', event => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (document.querySelector('dialog[open]')) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && floorEditMode) {
+        event.preventDefault();
+        undoFloorEdit();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 'escape') {
+        if (floorEditMode) { exitFloorEdit(true); }
+        else if (selectedTable || floorHighlightFilter) {
+          selectedTable = '';
+          floorHighlightFilter = '';
+          syncMetricFilters();
+          renderTables();
+          renderOrders();
+          syncActionAvailability();
+        }
+      } else if (key === 'f') {
+        setTableViewMode(tableViewMode === '3d-full' ? '3d' : '3d-full');
+      } else if (key === 'r' && (tableViewMode === '3d' || tableViewMode === '3d-full')) {
+        ensureFloorEngine()?.resetCamera();
+      }
+    });
   }
+  async function openMoveTableDialog(fromCode) {
+    const groups = tableGroups();
+    const candidates = groups.filter(g => Number(g.table.is_active) === 1 && g.table.table_code !== fromCode);
+    if (!candidates.length) {
+      toast(window.staffT('មិនមានតុផ្សេងសម្រាប់ប្ដូរទេ'), true);
+      return;
+    }
+    let destCode = '';
+    if (window.Swal) {
+      const dark = document.documentElement.dataset.shopMode === 'dark';
+      const inputOptions = {};
+      candidates.forEach(g => {
+        const busy = tableOccupied(g);
+        inputOptions[g.table.table_code] = `${g.table.table_code} (${g.table.table_name || g.table.table_code}) — ${busy ? window.staffT('កំពុងប្រើ · បូកបញ្ចូល') : window.staffT('ទំនេរ')}`;
+      });
+      const res = await Swal.fire({
+        title: `${window.staffT('ប្ដូរតុ ')}${fromCode}`,
+        text: window.staffT('ជ្រើសតុគោលដៅ (គ្រប់ Order និងសំណើនឹងរំកិលទៅតុថ្មី)'),
+        input: 'select',
+        inputOptions,
+        showCancelButton: true,
+        confirmButtonText: '⇄ ' + window.staffT('ប្ដូរតុ'),
+        cancelButtonText: window.staffT('បោះបង់'),
+        ...(dark ? { background: '#182437', color: '#f8fafc' } : {})
+      });
+      if (!res.isConfirmed || !res.value) return;
+      destCode = res.value;
+    } else {
+      const list = candidates.map(g => g.table.table_code).join(', ');
+      const ans = window.prompt(`${window.staffT('ប្ដូរតុ ')}${fromCode} → (${list}):`, candidates[0].table.table_code);
+      if (!ans || !candidates.some(g => g.table.table_code === ans.trim())) return;
+      destCode = ans.trim();
+    }
+    const moved = await mutate('move-' + fromCode, 'move_table.php', { from_table: fromCode, to_table: destCode });
+    if (moved) {
+      selectedTable = destCode;
+      renderTables();
+      renderOrders();
+      syncActionAvailability();
+    }
+  }
+
   document.addEventListener('click', async event => {
+    const moveBtn = event.target.closest('[data-move-from-table]');
+    if (moveBtn) {
+      openMoveTableDialog(moveBtn.dataset.moveFromTable);
+      return;
+    }
     const orderForTable = event.target.closest('[data-staff-order-table]');
     if (orderForTable) {
       openStaffOrderModal(orderForTable.dataset.staffOrderTable);
@@ -989,6 +1339,24 @@
     if (data.orderId) {
       if (data.next === 'CANCELLED' && !await confirmCancellation()) return;
       mutate(data.mutation,'update_order_status.php',{order_id:Number(data.orderId),status:data.next});
+    } else if (data.editItemId) {
+      const nextQty = Number(data.nextQty);
+      if (nextQty === 0) {
+        const ok = window.Swal
+          ? (await Swal.fire({
+              title: window.staffT('ដកមុខទំនិញចេញ?'),
+              text: window.staffT('តើអ្នកចង់ដកមុខទំនិញនេះចេញពី Order មែនទេ?'),
+              icon: 'warning',
+              showCancelButton: true,
+              confirmButtonText: window.staffT('ដកចេញ'),
+              cancelButtonText: window.staffT('ត្រឡប់ក្រោយ'),
+              confirmButtonColor: '#b91c1c',
+              ...(document.documentElement.dataset.shopMode === 'dark' ? { background: '#182437', color: '#f8fafc' } : {})
+            })).isConfirmed
+          : window.confirm(window.staffT('តើអ្នកចង់ដកមុខទំនិញនេះចេញពី Order មែនទេ?'));
+        if (!ok) return;
+      }
+      mutate(data.mutation, 'edit_order_item.php', { order_item_id: Number(data.editItemId), quantity: nextQty });
     } else if (data.resolveAlert) {
       mutate(data.mutation,'resolve_alert.php',{alert_id:Number(data.resolveAlert)});
     } else if (data.tableId) {
