@@ -4,6 +4,10 @@ require __DIR__ . '/_manage.php';
 
 manage('categories', function (string $action, int $id, array $row) {
 
+    if ($id && $action === 'toggle_active') {
+        queryAdmin('UPDATE categories SET is_active=? WHERE id=?', [numberField('active', 0, 1), $id]);
+        return;
+    }
     if ($id && $action === 'delete_category') {
         $stmt = queryAdmin('DELETE FROM categories WHERE id=? AND NOT EXISTS (SELECT 1 FROM menu_items WHERE category_id=?)', [$id, $id]);
         if (!$stmt->rowCount()) throw new DomainException(staffT('មិនអាចលុបប្រភេទដែលមានមុខទំនិញបានទេ។'));
@@ -37,17 +41,25 @@ $categories = $pdo->query('SELECT c.*, (SELECT COUNT(*) FROM menu_items m WHERE 
 
     <main class="admin-content">
 
-      <h1 style="font-size:22px; font-weight:800; margin-bottom:16px;" data-ui-icon="folder-tree"><?= e(staffT("គ្រប់គ្រងប្រភេទមុខទំនិញ")) ?></h1>
+      <header class="admin-page-head no-print">
+        <div class="admin-page-head-left">
+          <div class="admin-page-title-row">
+            <h1><?= e(staffT("គ្រប់គ្រងប្រភេទមុខទំនិញ")) ?></h1>
+            <span class="admin-count-pill"><?= count($categories) ?> <?= e(staffL("ប្រភេទ", "categories")) ?></span>
+          </div>
+          <p class="admin-page-sub"><?= e(staffL("បន្ថែម រៀបលំដាប់ ឬ បិទ/បើកប្រភេទមុខទំនិញទាំងអស់ក្នុងម៉ឺនុយ", "Organize, reorder, and toggle menu categories in one click")) ?></p>
+        </div>
+        <div class="admin-page-actions">
+          <a class="btn btn-primary modal-add" href="categories?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បន្ថែមប្រភេទ")) ?></a>
+          <a class="btn btn-outline-primary" href="report-export?type=categories_list" data-ui-icon="download"><?= e(staffL("Export ប្រភេទ (.CSV)", "Export (.CSV)")) ?></a>
+        </div>
+      </header>
 
       <?php if ($flash !== ''): ?>
         <div class="alert no-print <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status">
           <?= e($flash) ?>
         </div>
       <?php endif; ?>
-
-      <div class="admin-toolbar no-print">
-          <a class="btn btn-primary modal-add" href="categories?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បន្ថែមប្រភេទ")) ?></a>
-        </div>
         <dialog class="admin-modal " id="admin-editor" aria-labelledby="editor-title"
           data-auto-open="<?= ($_SERVER['REQUEST_METHOD'] === 'GET' && ($editing || isset($_GET['new']))) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_category') ? '1' : '0' ?>"
           data-reset-url="categories" data-editing="<?= $editing || $_SERVER['REQUEST_METHOD'] === 'POST' ? '1' : '0' ?>">
@@ -133,6 +145,7 @@ $categories = $pdo->query('SELECT c.*, (SELECT COUNT(*) FROM menu_items m WHERE 
               <th><?= e(staffT("ឈ្មោះខ្មែរ")) ?></th>
               <th><?= e(staffT("ឈ្មោះអង់គ្លេស")) ?></th>
               <th><?= e(staffT("លេខរៀង")) ?></th>
+              <th><?= e(staffT("ស្ថានភាព")) ?></th>
               <th><?= e(staffT("សកម្មភាព")) ?></th>
                 <th class="row-chevron" aria-label="<?= e(staffT("ព័ត៌មានលម្អិត")) ?>"></th>
             </tr>
@@ -154,17 +167,30 @@ $categories = $pdo->query('SELECT c.*, (SELECT COUNT(*) FROM menu_items m WHERE 
             ?>
               <tr class="detail-row" data-row-detail="<?= e(json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>">
                 <td class="row-image"><?= categoryIconSvg($cat['icon']) ?></td>
-                <td class="row-primary"><strong><?= e($cat['name_km']) ?> <?= $cat['is_active'] ? '' : staffT('(លាក់)') ?></strong></td>
+                <td class="row-primary"><strong><?= e($cat['name_km']) ?></strong> <small style="color:var(--admin-muted,#64748b)">(<?= (int)$cat['item_count'] ?>)</small></td>
                 <td class="row-secondary"><?= e($cat['name_en']) ?></td>
                 <td class="row-meta"><?= (int)$cat['sort_order'] ?></td>
-                <td class="row-actions">
-                  <a class="edit-link" href="?edit=<?= (int)$cat['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
-              <form method="POST" data-confirm="<?= e(staffT("លុបប្រភេទនេះ?")) ?>">
-          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
-                    <input type="hidden" name="action" value="delete_category">
+                <td class="row-state">
+                  <form method="POST" style="display:inline-flex;margin:0" data-confirm="<?= e(staffL('ប្ដូរស្ថានភាពបង្ហាញ/លាក់ប្រភេទនេះ?', 'Toggle visibility for this category?')) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                    <input type="hidden" name="action" value="toggle_active">
                     <input type="hidden" name="id" value="<?= (int)$cat['id'] ?>">
-                    <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; color:var(--danger);" data-ui-icon="trash-2"><?= e(staffT("លុប")) ?></button>
+                    <input type="hidden" name="active" value="<?= $cat['is_active'] ? 0 : 1 ?>">
+                    <button type="submit" class="admin-pill <?= $cat['is_active'] ? 'is-success' : 'is-danger' ?>" title="<?= e(staffL('ចុចដើម្បីបិទ ឬ បើក', 'Click to toggle')) ?>">
+                      <?= $cat['is_active'] ? e(staffT('កំពុងបង្ហាញ')) : e(staffT('បានលាក់')) ?>
+                    </button>
                   </form>
+                </td>
+                <td class="row-actions">
+                  <div class="row-actions-inline">
+                    <a class="edit-link" href="?edit=<?= (int)$cat['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
+                    <form method="POST" data-confirm="<?= e(staffT("លុបប្រភេទនេះ?")) ?>">
+                      <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                      <input type="hidden" name="action" value="delete_category">
+                      <input type="hidden" name="id" value="<?= (int)$cat['id'] ?>">
+                      <button type="submit" class="btn-icon act-danger" data-ui-icon="trash-2"><?= e(staffT("លុប")) ?></button>
+                    </form>
+                  </div>
                 </td>
                 <td class="row-chevron"><button type="button" class="detail-trigger" data-row-open aria-label="<?= e(staffT("មើលព័ត៌មានលម្អិត")) ?>" data-ui-icon="chevron-right"></button></td>
               </tr>

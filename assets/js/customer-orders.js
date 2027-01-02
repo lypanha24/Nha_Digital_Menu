@@ -586,7 +586,24 @@
       payment.append(ui.text('span','',t('receipt_code')+' · '+order.receipt_code),
         ui.text('span','',t('payment_method')+' · '+order.payment_method+' / '+order.payment_currency));
       receipt.appendChild(payment);
-    } else receipt.appendChild(totalRow(t('total'),order.total_amount,true));
+    } else {
+      receipt.appendChild(totalRow(t('total'),order.total_amount,true));
+      if (order.status !== 'CANCELLED' && cfg.khqrUrl) {
+        const isEn = ui.lang === 'en';
+        const khqrBox = ui.text('details', 'bill-khqr-box');
+        khqrBox.open = true;
+        const sum = ui.text('summary', 'bill-khqr-summary', isEn ? '📲 Shop KHQR Payment' : '📲 ស្កេន KHQR ហាងដើម្បីទូទាត់');
+        const body = ui.text('div', 'bill-khqr-body');
+        const img = document.createElement('img');
+        img.src = cfg.khqrUrl;
+        img.alt = 'Shop KHQR';
+        const amt = ui.text('strong', 'bill-khqr-amount', `${ui.money(order.total_amount)} · ${ui.khr(order.total_amount)}`);
+        const tip = ui.text('small', '', isEn ? 'Show payment slip to staff after transfer.' : 'សូមបង្ហាញវិក្កយបត្រផ្ទេរប្រាក់ជូនបុគ្គលិកក្រោយពេលបង់រួច។');
+        body.append(img, amt, tip);
+        khqrBox.append(sum, body);
+        receipt.appendChild(khqrBox);
+      }
+    }
     if ((order.items || []).some(item => Number(item.menu_item_id) > 0)) {
       const reorderBtn = ui.text('button', 'customer-outline customer-reorder-btn no-print', t('order_again'));
       reorderBtn.type = 'button';
@@ -685,6 +702,21 @@
             splitBar.append(res);
           }
           bill.appendChild(splitBar);
+        }
+
+        if (activeUnpaid > 0 && cfg.khqrUrl) {
+          const khqrBox = ui.text('details', 'bill-khqr-box');
+          khqrBox.open = true;
+          const sum = ui.text('summary', 'bill-khqr-summary', isEn ? '📲 Shop KHQR Payment' : '📲 ស្កេន KHQR ហាងដើម្បីទូទាត់');
+          const body = ui.text('div', 'bill-khqr-body');
+          const img = document.createElement('img');
+          img.src = cfg.khqrUrl;
+          img.alt = 'Shop KHQR';
+          const amt = ui.text('strong', 'bill-khqr-amount', `${ui.money(activeUnpaid)} · ${ui.khr(activeUnpaid)}`);
+          const tip = ui.text('small', '', isEn ? 'Show payment slip to staff after transfer.' : 'សូមបង្ហាញវិក្កយបត្រផ្ទេរប្រាក់ជូនបុគ្គលិកក្រោយពេលបង់រួច។');
+          body.append(img, amt, tip);
+          khqrBox.append(sum, body);
+          bill.appendChild(khqrBox);
         }
       }
     } else {

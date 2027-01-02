@@ -141,6 +141,26 @@
   font-size:12.5px; font-weight:700;
 }
 .split-box-result strong { color:var(--cash-brand,#79502e); font-size:14px; font-variant-numeric:tabular-nums; }
+.cashier-khqr-card {
+  display:grid; justify-items:center; gap:8px; padding:12px; margin-bottom:10px;
+  border-radius:14px; border:1px solid var(--cash-border,#e5dfd7);
+  background:var(--cash-panel,#fff); text-align:center;
+}
+.cashier-khqr-card img {
+  width:min(220px, 100%); max-height:240px; object-fit:contain;
+  border-radius:10px; background:#fff; padding:6px;
+  box-shadow:0 4px 16px rgba(15,23,42,.08);
+}
+.cashier-khqr-card small { font-size:12px; color:var(--cash-muted,#64748b); font-weight:650; }
+.receipt-khqr {
+  margin:0; padding:12px 0; border-bottom:1px dashed var(--cash-border,#94a3b8);
+  text-align:center; display:grid; justify-items:center; gap:8px;
+}
+.receipt-khqr p { margin:0; font-size:12px; font-weight:750; color:inherit; }
+.receipt-khqr img {
+  width:175px; max-width:100%; height:auto; max-height:210px;
+  object-fit:contain; background:#fff; padding:6px; border-radius:8px;
+}
 
 @media print {
   @page { margin:3mm; }

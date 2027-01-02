@@ -9,6 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/menu_options.php';
+require_once __DIR__ . '/../config/telegram.php';
 requireServiceAuth(true);
 header('Cache-Control: no-store');
 session_write_close();
@@ -75,6 +76,7 @@ $tables = $pdo->query(
 )->fetchAll();
 $clock = $pdo->query("SELECT DATE_FORMAT(NOW(), '%H:%i:%s') AS server_time, UNIX_TIMESTAMP() AS server_timestamp")->fetch();
 $pdo->commit();
+telegramMaybeSendAutoDailyReport($pdo);
 
 jsonResponse([
     'tables'                  => $tables,

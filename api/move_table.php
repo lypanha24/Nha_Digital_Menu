@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../config/telegram.php';
+require_once __DIR__ . '/../config/security.php';
 requireServiceAuth(true);
 header('Cache-Control: no-store');
 
@@ -46,6 +48,16 @@ try {
         jsonResponse(['success' => false, 'message' => staffT('តុគោលដៅត្រូវបានបិទ')], 409);
     }
 
+    $toWasBusy = !empty($to['occupied_since']);
+    $listStmt = $pdo->prepare(
+        "SELECT order_code, total_amount FROM orders WHERE table_code = ? AND status IN ('PENDING', 'PREPARING', 'READY', 'SERVED') ORDER BY id ASC"
+    );
+    $listStmt->execute([$fromCode]);
+    $movingRows = $listStmt->fetchAll();
+    $orderCodes = array_map(static fn($r) => (string)$r['order_code'], $movingRows);
+    $movedTotal = 0.0;
+    foreach ($movingRows as $r) $movedTotal += (float)$r['total_amount'];
+
     $updOrders = $pdo->prepare(
         "UPDATE orders SET table_code = ? WHERE table_code = ? AND status IN ('PENDING', 'PREPARING', 'READY', 'SERVED')"
     );
@@ -71,6 +83,27 @@ try {
         ->execute([(int)$from['id']]);
 
     $pdo->commit();
+    $codesTag = $orderCodes ? (' [' . implode(', ', array_slice($orderCodes, 0, 5)) . (count($orderCodes) > 5 ? (' +' . (count($orderCodes) - 5)) : '') . ']') : '';
+    $modeTag = $toWasBusy ? ' [Merged]' : '';
+    $summary = sprintf(
+        'Moved %d order(s)%s ($%.2f), %d alert(s)%s',
+        $movedOrders,
+        $codesTag,
+        $movedTotal,
+        $movedAlerts,
+        $modeTag
+    );
+    auditLog($pdo, 'MOVE_TABLE', $fromCode . ' -> ' . $toCode, $summary);
+    telegramNotifyMoveTable(
+        $pdo,
+        $fromCode,
+        $toCode,
+        $orderCodes,
+        $movedTotal,
+        $movedAlerts,
+        (string)($_SESSION['admin_name'] ?? 'Staff'),
+        $toWasBusy
+    );
     jsonResponse([
         'success'      => true,
         'from_table'   => $fromCode,

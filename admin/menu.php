@@ -2,6 +2,15 @@
 declare(strict_types=1);
 require __DIR__ . '/_manage.php';
 require_once __DIR__ . '/../config/menu_options.php';
+ensureMenuBadgeColumn($pdo);
+
+$badgeOptions = [
+    ''      => staffT('គ្មានស្លាក'),
+    'best'  => '🔥 ' . staffT('លក់ដាច់បំផុត (Best Seller)'),
+    'new'   => '✨ ' . staffT('មុខទំនិញថ្មី (New)'),
+    'promo' => '⚡ ' . staffT('ប្រូម៉ូសិន (Promo)'),
+    'rec'   => '⭐ ' . staffT('ណែនាំពិសេស (Recommended)'),
+];
 
 manage('menu_items', function (string $action, int $id, array $row) {
 
@@ -41,12 +50,14 @@ manage('menu_items', function (string $action, int $id, array $row) {
         $url = 'uploads/menu/item_' . bin2hex(random_bytes(12)) . '.' . $types[$info['mime']];
     }
     $customization = customizationFromForm($_POST, (int)round((float)$price * 100));
+    $badgeType = is_string($_POST['badge_type'] ?? null) ? trim($_POST['badge_type']) : '';
+    if (!in_array($badgeType, ['', 'best', 'new', 'promo', 'rec'], true)) $badgeType = '';
     $data = [$category, $name, field('name_en', 150) ?: $name, field('description_km', 255),
-        field('description_en', 255), $price, $url, (int)isset($_POST['is_popular']), $customization];
+        field('description_en', 255), $price, $url, (int)isset($_POST['is_popular']), $badgeType, $customization];
     if ($id) {
-        queryAdmin('UPDATE menu_items SET category_id=?, name_km=?, name_en=?, description_km=?, description_en=?, price=?, image_url=?, is_popular=?, customization_json=? WHERE id=?', [...$data, $id]);
+        queryAdmin('UPDATE menu_items SET category_id=?, name_km=?, name_en=?, description_km=?, description_en=?, price=?, image_url=?, is_popular=?, badge_type=?, customization_json=? WHERE id=?', [...$data, $id]);
     } else {
-        queryAdmin('INSERT INTO menu_items (category_id,name_km,name_en,description_km,description_en,price,image_url,is_popular,customization_json) VALUES (?,?,?,?,?,?,?,?,?)', $data);
+        queryAdmin('INSERT INTO menu_items (category_id,name_km,name_en,description_km,description_en,price,image_url,is_popular,badge_type,customization_json) VALUES (?,?,?,?,?,?,?,?,?,?)', $data);
     }
     if ($upload && !move_uploaded_file($file['tmp_name'], dirname(__DIR__) . '/' . $url)) {
         throw new DomainException(staffT('មិនអាចរក្សាទុករូបភាពបានទេ។'));
@@ -87,6 +98,7 @@ if (str_starts_with($imageUrlValue, 'uploads/menu/')) {
 }
 $removeExisting = $editingOptions ? isset($_POST['remove_image']) : !empty($record['remove_image']);
 $isPopular = $editingOptions ? isset($_POST['is_popular']) : !empty($record['is_popular']);
+$selectedBadge = $editingOptions ? (string)($_POST['badge_type'] ?? '') : (string)($record['badge_type'] ?? '');
 $previewSource = '';
 if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
     && in_array(parse_url($imageUrlValue, PHP_URL_SCHEME), ['http','https'], true)) {
@@ -110,18 +122,26 @@ if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
 
     <main class="admin-content">
 
-      <h1 style="font-size:22px; font-weight:800; margin-bottom:16px;" data-ui-icon="coffee"><?= e(staffT("គ្រប់គ្រងមុខទំនិញ (Menu Items)")) ?></h1>
+      <header class="admin-page-head no-print">
+        <div class="admin-page-head-left">
+          <div class="admin-page-title-row">
+            <h1><?= e(staffT("គ្រប់គ្រងមុខទំនិញ (Menu Items)")) ?></h1>
+            <span class="admin-count-pill"><?= count($items) ?> <?= e(staffL("មុខទំនិញ", "items")) ?></span>
+          </div>
+          <p class="admin-page-sub"><?= e(staffL("គ្រប់គ្រងមុខម្ហូប ភេសជ្ជៈ តម្លៃ ស្លាកពិសេស និងស្ថានភាពមានលក់/អស់", "Manage items, pricing, badges, drink options, and availability")) ?></p>
+        </div>
+        <div class="admin-page-actions">
+          <a class="btn btn-primary modal-add" href="menu?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បន្ថែមមុខទំនិញ")) ?></a>
+          <a class="btn btn-outline-primary" href="report-export?type=menu_catalog" data-ui-icon="download"><?= e(staffL("Export (.CSV)", "Export (.CSV)")) ?></a>
+          <a class="btn btn-outline-secondary" href="report-export?type=menu_catalog&format=print" target="_blank" rel="noopener" data-ui-icon="printer"><?= e(staffL("Print តារាងតម្លៃ", "Print Price List")) ?></a>
+        </div>
+      </header>
 
       <?php if ($flash !== ''): ?>
         <div class="alert no-print <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status">
           <?= e($flash) ?>
         </div>
       <?php endif; ?>
-
-      <!-- Add Menu Item Form -->
-      <div class="admin-toolbar no-print">
-          <a class="btn btn-primary modal-add" href="menu?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បន្ថែមមុខទំនិញ")) ?></a>
-        </div>
         <dialog class="admin-modal wide" id="admin-editor" aria-labelledby="editor-title"
           data-auto-open="<?= ($_SERVER['REQUEST_METHOD'] === 'GET' && ($editing || isset($_GET['new']))) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_item') ? '1' : '0' ?>"
           data-reset-url="menu" data-editing="<?= $editing || $_SERVER['REQUEST_METHOD'] === 'POST' ? '1' : '0' ?>">
@@ -211,9 +231,17 @@ if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
               <?php endif; ?>
             </div>
           </div>
-          <div style="display:flex; align-items:flex-end; gap:10px;">
+          <div style="display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap;">
             <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; padding-bottom:10px;">
               <input class="form-check-input" type="checkbox" <?= $isPopular ? 'checked' : '' ?> name="is_popular" value="1"> <?= e(staffT("⭐ ពេញនិយម")) ?>
+            </label>
+            <label style="flex:1; min-width:190px; font-size:12.5px; font-weight:600;">
+              <?= e(staffT("ស្លាកពិសេស (Highlight Badge)")) ?>
+              <select name="badge_type" class="note-input form-select">
+                <?php foreach ($badgeOptions as $bKey => $bLbl): ?>
+                  <option value="<?= e($bKey) ?>" <?= $selectedBadge === $bKey ? 'selected' : '' ?>><?= e($bLbl) ?></option>
+                <?php endforeach; ?>
+              </select>
             </label>
           </div>
 
@@ -253,7 +281,6 @@ if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
 
       <!-- Menu List -->
       <div class="panel-card detail-list-panel">
-        <h3 style="font-size:16px; font-weight:700; margin-bottom:12px;"><?= e(staffT("បញ្ជីមុខទំនិញទាំងអស់ (")) ?><?= count($items) ?>)</h3>
         <div style="overflow-x:auto;">
           <table class="table align-middle data-table detail-table menu-detail-table">
             <thead>
@@ -299,29 +326,37 @@ if (filter_var($imageUrlValue, FILTER_VALIDATE_URL)
                   </td>
                   <td class="row-primary">
                     <strong><?= e(staffName($it['name_km'], $it['name_en'])) ?></strong>
-                    <div style="font-size:12px; color:var(--muted);"><?= e($it['name_en']) ?></div>
+                    <?php if (!empty($it['badge_type']) && isset($badgeOptions[$it['badge_type']])): ?>
+                      <span class="badge bg-warning text-dark" style="margin-left:4px;font-size:11px"><?= e($badgeOptions[$it['badge_type']]) ?></span>
+                    <?php endif; ?>
+                    <?php $subName = staffLanguage() === 'en' ? (string)$it['name_km'] : (string)$it['name_en']; ?>
+                    <?php if ($subName !== '' && $subName !== staffName($it['name_km'], $it['name_en'])): ?>
+                      <div style="font-size:12px; color:var(--muted);"><?= e($subName) ?></div>
+                    <?php endif; ?>
                   </td>
                   <td class="row-secondary"><?= e(staffName($it['category_name'], $it['category_name_en'])) ?></td>
                   <td class="row-price" style="font-weight:700;"><?= formatPrice($it['price']) ?></td>
                   <td class="row-state">
-                    <form method="POST" style="display:inline;" data-confirm="<?= e(staffT("ប្ដូរស្ថានភាពមុខទំនិញនេះ?")) ?>">
-          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                    <form method="POST" style="display:inline-flex;margin:0" data-confirm="<?= e(staffT("ប្ដូរស្ថានភាពមុខទំនិញនេះ?")) ?>">
+                      <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                       <input type="hidden" name="action" value="toggle_avail">
                       <input type="hidden" name="available" value="<?= 1 - (int)$it['is_available'] ?>">
                       <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
-                      <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; background:<?= $it['is_available'] ? 'var(--success-soft)' : 'var(--danger-soft)' ?>; color:<?= $it['is_available'] ? 'var(--success)' : 'var(--danger)' ?>; border:none;" data-ui-icon="<?= $it['is_available'] ? 'check' : 'x' ?>">
+                      <button type="submit" class="admin-pill <?= $it['is_available'] ? 'is-success' : 'is-danger' ?>">
                         <?= $it['is_available'] ? staffT('មានលក់') : staffT('អស់ស្តុក') ?>
                       </button>
                     </form>
                   </td>
                   <td class="row-actions">
-                    <a class="edit-link" href="?edit=<?= (int)$it['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
-                    <form method="POST" style="display:inline;" data-confirm="<?= e(staffT("លុបមុខទំនិញនេះ?")) ?>">
-          <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
-                      <input type="hidden" name="action" value="delete_item">
-                      <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
-                      <button type="submit" class="btn-icon" style="padding:5px 10px; font-size:12px; color:var(--danger);" data-ui-icon="trash-2"><?= e(staffT("លុប")) ?></button>
-                    </form>
+                    <div class="row-actions-inline">
+                      <a class="edit-link" href="?edit=<?= (int)$it['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
+                      <form method="POST" data-confirm="<?= e(staffT("លុបមុខទំនិញនេះ?")) ?>">
+                        <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
+                        <button type="submit" class="btn-icon act-danger" data-ui-icon="trash-2"><?= e(staffT("លុប")) ?></button>
+                      </form>
+                    </div>
                   </td>
                   <td class="row-chevron"><button type="button" class="detail-trigger" data-row-open aria-label="<?= e(staffT("មើលព័ត៌មានលម្អិត")) ?>" data-ui-icon="chevron-right"></button></td>
                 </tr>

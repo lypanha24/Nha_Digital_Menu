@@ -2,6 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../config/telegram.php';
+require_once __DIR__ . '/../config/security.php';
 requireServiceAuth(false, true);
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -27,6 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['session_version']++;
         session_regenerate_id(true);
         $_SESSION['must_change_password'] = false;
+        auditLog($pdo, 'PASSWORD_CHANGED', (string)($_SESSION['admin_name'] ?? 'Staff'), 'Account password updated');
+        telegramNotifyPasswordChanged($pdo, (string)($_SESSION['admin_name'] ?? 'Staff'), (string)($_SESSION['admin_role'] ?? ''));
         if ($_SESSION['admin_role'] === 'owner') {
             $_SESSION['notice'] = staffT('បានប្ដូរពាក្យសម្ងាត់ដោយជោគជ័យ។');
         }

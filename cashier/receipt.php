@@ -78,6 +78,12 @@ $rate=(int)$payment['exchange_rate'];
       <div class="receipt-row"><span><?= e(staffT("ប្រាក់អាប់")) ?></span><b><?= tenderAmount((int)$payment['change_minor'],$currency) ?></b></div>
       <?php if ($payment['transfer_ref']): ?><div class="receipt-row"><span>KHQR Ref</span><b><?= e($payment['transfer_ref']) ?></b></div><?php endif; ?>
     </div>
+    <?php $receiptKhqr = shopKhqrUrl('../'); if ($receiptKhqr !== ''): ?>
+    <div class="receipt-khqr">
+      <p><?= e(staffT("ស្កេន KHQR ដើម្បីទូទាត់")) ?></p>
+      <img src="<?= e($receiptKhqr) ?>" alt="Shop KHQR">
+    </div>
+    <?php endif; ?>
     <footer class="receipt-footer"><strong><?= e(staffT("បានទូទាត់ / PAID")) ?></strong><p><?= e(systemSettings()['receipt_footer']) ?></p></footer>
   </article>
 </main>

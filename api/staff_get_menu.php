@@ -30,7 +30,8 @@ foreach ($items as &$item) {
 unset($item);
 
 jsonResponse([
-    'success'    => true,
-    'categories' => $categories,
-    'items'      => $items,
+    'success'          => true,
+    'hide_unavailable' => hideUnavailableItems(),
+    'categories'       => $categories,
+    'items'            => $items,
 ]);

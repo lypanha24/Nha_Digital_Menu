@@ -49,6 +49,12 @@ RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
 RewriteRule ^admin/sales\.php$ admin/sales [R=302,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/audit_log\.php$ admin/audit-log [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^admin/report_export\.php$ admin/report-export [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
 RewriteRule ^service/index\.php$ service/dashboard [R=302,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
@@ -62,6 +68,9 @@ RewriteRule ^cashier/index\.php$ cashier/dashboard [R=302,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
 RewriteRule ^cashier/receipt\.php$ cashier/receipt [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php(?:[?\s])" [NC]
+RewriteRule ^cashier/invoice\.php$ cashier/invoice [R=302,L]
 
 # Route only known public pages. Never rewrite config or database files.
 RewriteRule ^menu$ index.php [L]
@@ -78,8 +87,11 @@ RewriteRule ^admin/password$ admin/password.php [L]
 RewriteRule ^admin/settings$ admin/settings.php [L]
 RewriteRule ^admin/backup$ admin/backup.php [L]
 RewriteRule ^admin/sales$ admin/sales.php [L]
+RewriteRule ^admin/audit-log$ admin/audit_log.php [L]
+RewriteRule ^admin/report-export$ admin/report_export.php [L]
 RewriteRule ^service/dashboard$ service/index.php [L]
 RewriteRule ^service/kitchen$ service/kitchen.php [L]
 RewriteRule ^service/ticket$ service/ticket.php [L]
 RewriteRule ^cashier/dashboard$ cashier/index.php [L]
 RewriteRule ^cashier/receipt$ cashier/receipt.php [L]
+RewriteRule ^cashier/invoice$ cashier/invoice.php [L]

@@ -56,22 +56,26 @@ $baseUrl = getBaseUrl();
 
     <main class="admin-content">
 
-      <div class="no-print" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
-        <h1 style="font-size:22px; font-weight:800;" data-ui-icon="qr-code"><?= e(staffT("គ្រប់គ្រងតុ និង បង្កើត QR Code")) ?></h1>
-        <button type="button" data-print-all-qr disabled class="btn btn-primary" style="width:auto; padding:10px 18px;" data-ui-icon="printer">
-          <?= e(staffT("Print QR Codes ទាំងអស់")) ?>
-        </button>
-      </div>
+      <header class="admin-page-head no-print">
+        <div class="admin-page-head-left">
+          <div class="admin-page-title-row">
+            <h1><?= e(staffT("គ្រប់គ្រងតុ និង បង្កើត QR Code")) ?></h1>
+            <span class="admin-count-pill"><?= count($tables) ?> <?= e(staffL("តុ", "tables")) ?></span>
+          </div>
+          <p class="admin-page-sub"><?= e(staffL("គ្រប់គ្រងតុអង្គុយ លេខកូដ QR សម្ងាត់ និងបោះពុម្ព QR សម្រាប់ភ្ញៀវស្កេន", "Manage dining tables, secure QR tokens, and printable table cards")) ?></p>
+        </div>
+        <div class="admin-page-actions">
+          <a class="btn btn-primary modal-add" href="tables-qr?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បង្កើតតុថ្មី")) ?></a>
+          <a class="btn btn-outline-primary" href="report-export?type=tables_directory" data-ui-icon="download"><?= e(staffL("Export (.CSV)", "Export (.CSV)")) ?></a>
+          <button type="button" data-print-all-qr disabled class="btn btn-outline-secondary" data-ui-icon="printer"><?= e(staffT("Print QR Codes ទាំងអស់")) ?></button>
+        </div>
+      </header>
 
       <?php if ($flash !== ''): ?>
         <div class="alert no-print <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status">
           <?= e($flash) ?>
         </div>
       <?php endif; ?>
-
-      <div class="admin-toolbar no-print">
-          <a class="btn btn-primary modal-add" href="tables-qr?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បង្កើតតុថ្មី")) ?></a>
-        </div>
         <dialog class="admin-modal " id="admin-editor" aria-labelledby="editor-title"
           data-auto-open="<?= ($_SERVER['REQUEST_METHOD'] === 'GET' && ($editing || isset($_GET['new']))) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_table') ? '1' : '0' ?>"
           data-reset-url="tables-qr" data-editing="<?= $editing || $_SERVER['REQUEST_METHOD'] === 'POST' ? '1' : '0' ?>">

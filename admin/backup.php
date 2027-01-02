@@ -37,7 +37,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 <!doctype html><html lang="km"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= e(staffL("បម្រុងទុកទិន្នន័យ", "Database Backup")) ?></title><?php include __DIR__.'/_styles.php'; ?></head>
 <body class="admin-app"><?php include __DIR__ . "/_toolbar.php"; ?>
 <div class="admin-layout"><?php include __DIR__.'/_sidebar.php'; ?><main class="admin-content">
-<h1 style="font-size:22px;font-weight:800;margin-bottom:15px"><?= e(staffL("បម្រុងទុកទិន្នន័យ", "Database Backup")) ?></h1><div class="panel-card" style="max-width:740px">
+<header class="admin-page-head no-print">
+  <div class="admin-page-head-left">
+    <div class="admin-page-title-row"><h1><?= e(staffL("បម្រុងទុកទិន្នន័យ", "Database Backup")) ?></h1><span class="admin-count-pill">SQL</span></div>
+    <p class="admin-page-sub"><?= e(staffL("ទាញយកឯកសារបម្រុងទុក Database ទាំងមូលដើម្បីសុវត្ថិភាពទិន្នន័យហាង", "Export a complete SQL snapshot of your store database")) ?></p>
+  </div>
+</header>
+<div class="panel-card" style="max-width:740px;padding:22px 24px">
 <?php if($error): ?><p class="alert alert-danger"><?= e($error) ?></p><?php endif; ?>
 <h2 style="font-size:18px"><?= e(staffT("ទាញយក Backup SQL")) ?></h2><p class="modal-hint"><?= e(staffT("Backup រួមមាន Menu, Order, Payment, QR Key និងការកំណត់។ សូមរក្សាឯកសារក្នុងកន្លែងសុវត្ថិភាព។")) ?></p>
 <form method="post"><input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>"><button class="btn btn-primary" type="submit" data-ui-icon="download">Download Backup (.sql)</button></form>

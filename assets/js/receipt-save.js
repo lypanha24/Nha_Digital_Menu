@@ -102,8 +102,21 @@
     });
     rows('.receipt-totals .receipt-row');
     divider();
-    rows('.receipt-payment .receipt-row');
-    divider();
+    if (paper.querySelector('.receipt-payment')) {
+      rows('.receipt-payment .receipt-row');
+      divider();
+    }
+    const khqr = paper.querySelector('.receipt-khqr img');
+    if (khqr?.naturalWidth && khqr?.naturalHeight) {
+      const khqrTitle = text(paper.querySelector('.receipt-khqr p'));
+      if (khqrTitle) centered(khqrTitle, 11, true);
+      const maxQr = 170;
+      const ratio = Math.min(maxQr / khqr.naturalWidth, maxQr / khqr.naturalHeight);
+      const qw = khqr.naturalWidth * ratio, qh = khqr.naturalHeight * ratio;
+      commands.push({type:'image', image:khqr, x:(width - qw) / 2, y:y + 4, w:qw, h:qh});
+      y += qh + 10;
+      divider();
+    }
     centered(text(paper.querySelector('.receipt-footer strong')),15,true);
     centered(text(paper.querySelector('.receipt-footer p')),11);
     return {commands,height:Math.ceil(y+13)};
@@ -137,8 +150,10 @@
     save.disabled=true;message(window.staffT('កំពុងបង្កើតរូបវិក្កយបត្រ...'));
     try {
       if(document.fonts)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,2500))]);
-      const logo=paper.querySelector('.receipt-brand img');
-      if(logo&&!logo.complete)await Promise.race([logo.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]);
+      const imgs=[paper.querySelector('.receipt-brand img'), paper.querySelector('.receipt-khqr img')].filter(Boolean);
+      for (const img of imgs) {
+        if(!img.complete)await Promise.race([img.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]);
+      }
       const canvas=render(layoutReceipt());
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('PNG unavailable');

@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../config/telegram.php';
+require_once __DIR__ . '/../config/security.php';
 requireServiceAuth(true);
 header('Cache-Control: no-store');
 
@@ -28,7 +30,7 @@ try {
     $pdo->beginTransaction();
 
     $itemStmt = $pdo->prepare(
-        'SELECT i.id, i.order_id, i.unit_price, i.quantity, o.status, o.order_code
+        'SELECT i.id, i.order_id, i.item_name_km, i.item_name_en, i.unit_price, i.quantity, o.status, o.order_code, o.table_code
          FROM order_items i
          JOIN orders o ON o.id = i.order_id
          WHERE i.id = ? FOR UPDATE'
@@ -71,6 +73,28 @@ try {
     }
 
     $pdo->commit();
+    $itemLabel = trim((string)($item['item_name_km'] ?: $item['item_name_en'] ?: 'Item'));
+    $oldQty = (int)$item['quantity'];
+    if ($remaining === 0) {
+        $actionLabel = 'លុបមុខទំនិញចុងក្រោយ & បោះបង់ Order · VOIDED';
+        $detailLine = 'ដក ' . $itemLabel . ' (' . $oldQty . '× → 0) · បោះបង់ Order ទាំងមូល';
+    } elseif ($quantity === 0) {
+        $actionLabel = 'ដកមុខទំនិញចេញពី Order · VOID ITEM';
+        $detailLine = 'ដក ' . $itemLabel . ' (' . $oldQty . '× → 0)';
+    } else {
+        $actionLabel = 'កែចំនួនមុខទំនិញ · EDIT ITEM';
+        $detailLine = $itemLabel . ' (' . $oldQty . '× → ' . $quantity . '×)';
+    }
+    auditLog($pdo, 'VOID_EDIT', (string)$item['order_code'], 'Table ' . $item['table_code'] . ': ' . $detailLine . ' (New total $' . number_format($newTotal, 2) . ')');
+    telegramNotifyCancelOrVoid(
+        $pdo,
+        (string)$item['table_code'],
+        (string)$item['order_code'],
+        $actionLabel,
+        $detailLine,
+        $newTotal,
+        (string)($_SESSION['admin_name'] ?? 'Staff')
+    );
     jsonResponse([
         'success'   => true,
         'order_id'  => $orderId,

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../config/telegram.php';
+require_once __DIR__ . '/../config/security.php';
 
 $pdo = getDB();
 $configured = ensureDefaultAdmin($pdo);
@@ -21,33 +23,59 @@ if (!empty($_SESSION['admin_id'])) {
 $error = $configured ? '' : staffT('សូមកំណត់ INITIAL_ADMIN_PASSWORD ក្នុង config/local.php ជាមុន។');
 if ($configured && $_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
-    $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
-    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
-    if (strlen($password)>72 || str_contains($password, "\0") || mb_strlen($username)>60) {
-        $username = '';
-        $password = '';
-    }
-
-    $stmt = $pdo->prepare('SELECT id, username, password_hash, full_name, role, session_version, change_required FROM admins WHERE username = ? AND is_active = 1 LIMIT 1');
-    $stmt->execute([$username]);
-    $admin = $stmt->fetch();
-
-    if ($admin && password_verify($password, $admin['password_hash'])) {
-        session_regenerate_id(true);
-        $_SESSION['admin_id'] = (int)$admin['id'];
-        $_SESSION['admin_name'] = $admin['full_name'];
-        $_SESSION['admin_role'] = $admin['role'];
-        $_SESSION['session_version'] = (int)$admin['session_version'];
-        $_SESSION['must_change_password'] = (bool)$admin['change_required'] || $password === 'admin123';
-        if ($_SESSION['must_change_password']) { header('Location: password'); exit; }
-        if ($admin['role'] === 'owner' && $next === 'dashboard') {
-            $_SESSION['notice'] = staffT('បានចូលប្រព័ន្ធដោយជោគជ័យ។');
+    $lockSecs = loginLockoutSeconds($pdo);
+    if ($lockSecs > 0) {
+        $mins = (int)ceil($lockSecs / 60);
+        $error = staffT('ព្យាយាមចូលខុសច្រើនដងពេក! សូមរង់ចាំ ') . $mins . staffT(' នាទីមុនសាកល្បងម្ដងទៀត។');
+    } else {
+        $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+        if (strlen($password)>72 || str_contains($password, "\0") || mb_strlen($username)>60) {
+            $username = '';
+            $password = '';
         }
-        header('Location: ' . $next);
-        exit;
-    }
 
-    $error = staffT('ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!');
+        $stmt = $pdo->prepare('SELECT id, username, password_hash, full_name, role, session_version, change_required FROM admins WHERE username = ? AND is_active = 1 LIMIT 1');
+        $stmt->execute([$username]);
+        $admin = $stmt->fetch();
+
+        if ($admin && password_verify($password, $admin['password_hash'])) {
+            clearLoginAttempts($pdo);
+            session_regenerate_id(true);
+            $_SESSION['login_fail_count'] = 0;
+            $_SESSION['admin_id'] = (int)$admin['id'];
+            $_SESSION['admin_name'] = $admin['full_name'];
+            $_SESSION['admin_role'] = $admin['role'];
+            $_SESSION['session_version'] = (int)$admin['session_version'];
+            $_SESSION['must_change_password'] = (bool)$admin['change_required'] || $password === 'admin123';
+            auditLog($pdo, 'LOGIN_OK', (string)$admin['username'], 'Login success (' . $admin['role'] . ')', (string)$admin['full_name'], (string)$admin['role']);
+            telegramNotifyLogin($pdo, (string)$admin['username'], true, (string)$admin['full_name'], (string)$admin['role']);
+            if ($_SESSION['must_change_password']) { header('Location: password'); exit; }
+            if ($admin['role'] === 'owner' && $next === 'dashboard') {
+                $_SESSION['notice'] = staffT('បានចូលប្រព័ន្ធដោយជោគជ័យ។');
+            }
+            header('Location: ' . $next);
+            exit;
+        }
+
+        $attempts = recordFailedLogin($pdo, $username);
+        $_SESSION['login_fail_count'] = $attempts;
+        $isLockedNow = $attempts >= LOGIN_MAX_ATTEMPTS;
+        auditLog(
+            $pdo,
+            $isLockedNow ? 'LOGIN_LOCKOUT' : 'LOGIN_FAILED',
+            $username !== '' ? $username : '(empty)',
+            $isLockedNow
+                ? ('IP locked out for ' . LOGIN_WINDOW_MINUTES . ' min after ' . $attempts . ' failed logins')
+                : ('Failed login attempt #' . $attempts),
+            $username !== '' ? $username : 'Unknown',
+            'guest'
+        );
+        telegramNotifyLogin($pdo, $username, false, '', '', $attempts);
+        $error = $isLockedNow
+            ? (staffT('ព្យាយាមចូលខុសច្រើនដងពេក! IP ត្រូវបានចាក់សោ ') . LOGIN_WINDOW_MINUTES . staffT(' នាទី។'))
+            : staffT('ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!');
+    }
 }
 ?>
 <!DOCTYPE html>

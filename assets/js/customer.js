@@ -14,23 +14,31 @@
   let category = 'ALL', search = '', selectedAlertType = 'CALL_STAFF';
   let orderType = ui.storage.get(orderTypeKey) === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN';
   const DRINK_CHIPS = [
-    {km:'បំបែកទឹកកក', en:'Separate ice'},
-    {km:'ផ្អែមតិច', en:'Less sweet'},
-    {km:'ក្ដៅ', en:'Hot'},
-    {km:'ខ្ចប់ទៅផ្ទះ', en:'Takeaway'}
+    {km:'🧊 បំបែកទឹកកក', en:'🧊 Separate ice'},
+    {km:'🍯 ផ្អែមតិច', en:'🍯 Less sweet'},
+    {km:'☕ ក្ដៅ', en:'☕ Hot'},
+    {km:'🥡 ខ្ចប់ទៅផ្ទះ', en:'🥡 Takeaway'}
   ];
   const FOOD_CHIPS = [
-    {km:'អត់ហឹរ', en:'No spicy'},
-    {km:'ហឹរតិច', en:'Mild spicy'},
-    {km:'អត់ស្លឹកខ្ទឹម', en:'No scallion'},
-    {km:'អត់ខ្ទឹម', en:'No garlic'},
-    {km:'ខ្ចប់ទៅផ្ទះ', en:'Takeaway'}
+    {km:'🌶 អត់ហឹរ', en:'🌶 No spicy'},
+    {km:'🥬 អត់បន្លែ', en:'🥬 No veggies'},
+    {km:'🧂 អត់ប៊ីចេង', en:'🧂 No MSG'},
+    {km:'🧄 អត់ខ្ទឹម', en:'🧄 No garlic'},
+    {km:'🥡 ខ្ចប់ទៅផ្ទះ', en:'🥡 Takeaway'}
   ];
   const ORDER_CHIPS = [
-    {km:'ប្រញាប់បន្តិច', en:'Urgent'},
-    {km:'សុំស្លាបព្រា-ចង្កឹះ', en:'Need utensils'},
-    {km:'សុំទឹកជ្រលក់ថែម', en:'Extra sauce'}
+    {km:'⚡ ប្រញាប់បន្តិច', en:'⚡ Urgent'},
+    {km:'🥢 សុំស្លាបព្រា-ចង្កឹះ', en:'🥢 Cutlery'},
+    {km:'🥣 សុំទឹកជ្រលក់ថែម', en:'🥣 Extra sauce'},
+    {km:'🌶 អត់ហឹរ', en:'🌶 No spicy'},
+    {km:'🧂 អត់ប៊ីចេង', en:'🧂 No MSG'}
   ];
+  const ITEM_BADGES = {
+    best:  {km:'🔥 លក់ដាច់', en:'🔥 Best Seller', cls:'badge-best'},
+    new:   {km:'✨ ថ្មី', en:'✨ New', cls:'badge-new'},
+    promo: {km:'⚡ ប្រូម៉ូសិន', en:'⚡ Promo', cls:'badge-promo'},
+    rec:   {km:'⭐ ណែនាំ', en:'⭐ Recommended', cls:'badge-rec'}
+  };
   let cart = {};
   let product = null;
   let lastCartCount = null;
@@ -671,7 +679,12 @@
       imageButton.appendChild(cartBadge);
       const viewIcon=ui.text('span','customer-product-view');viewIcon.dataset.uiIcon='eye';viewIcon.setAttribute('aria-hidden','true');imageButton.append(viewIcon);
       imageButton.addEventListener('click', () => openProduct(item));
-      if (Number(item.is_popular) === 1) { const popular=ui.text('span','product-popular',t('popular')); popular.dataset.uiIcon='star'; imageButton.append(popular); }
+      const hlBadge = item.badge_type && ITEM_BADGES[item.badge_type];
+      if (hlBadge) {
+        imageButton.append(ui.text('span', 'product-badge-tag ' + hlBadge.cls, ui.lang === 'en' ? hlBadge.en : hlBadge.km));
+      } else if (Number(item.is_popular) === 1) {
+        const popular=ui.text('span','product-popular',t('popular')); popular.dataset.uiIcon='star'; imageButton.append(popular);
+      }
       if (!available) imageButton.append(ui.text('span','product-unavailable',t('unavailable')));
       const body = ui.text('div','customer-product-body');
       const title = ui.text('button','customer-product-name',ui.label(item));

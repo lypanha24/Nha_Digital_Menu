@@ -107,7 +107,7 @@ function customerNav(string $tableCode, string $page): void
 function customerScripts(string $tableCode, string $page, string $orderCode = ''): void
 {
     $config = ['tableCode'=>$tableCode, 'page'=>$page, 'orderCode'=>$orderCode, 'currency'=>APP_CURRENCY,
-        'exchangeRate'=>shopExchangeRate(), 'csrfToken'=>csrfToken(), 'logo'=>brandIconUrl()];
+        'exchangeRate'=>shopExchangeRate(), 'csrfToken'=>csrfToken(), 'logo'=>brandIconUrl(), 'khqrUrl'=>shopKhqrUrl()];
     $file = $page === 'menu' ? 'customer.js' : 'customer-orders.js';
     $assets = dirname(__DIR__) . '/assets/js/';
     ?>

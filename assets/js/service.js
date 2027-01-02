@@ -1534,7 +1534,9 @@
     const holder = $('staffOrderMenu');
     if (!holder) return;
     const q = staffOrderSearch.trim().toLowerCase();
+    const hideOut = staffMenuData.hide_unavailable !== false;
     const list = staffMenuData.items.filter(item => {
+      if (hideOut && Number(item.is_available) !== 1) return false;
       if (staffOrderCategory !== 'ALL' && String(item.category_id) !== String(staffOrderCategory)) return false;
       if (!q) return true;
       return [item.name_km, item.name_en].some(v => String(v || '').toLowerCase().includes(q));

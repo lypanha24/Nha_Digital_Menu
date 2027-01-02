@@ -6,6 +6,7 @@ $adminLinks = [
     ['categories', 'categories.php', 'folder-tree', staffL('ប្រភេទមុខទំនិញ','Categories')],
     ['tables-qr', 'tables_qr.php', 'qr-code', staffL('តុ & QR Code','Tables & QR Code')],
     ['sales', 'sales.php', 'chart-no-axes-combined', staffL('របាយការណ៍លក់','Sales Report')],
+    ['audit-log', 'audit_log.php', 'shield', staffL('កំណត់ត្រាសុវត្ថិភាព','Audit Log')],
     ['settings', 'settings.php', 'settings', staffL('ការកំណត់ប្រព័ន្ធ','System Settings')],
     ['backup', 'backup.php', 'database-backup', staffL('បម្រុងទុកទិន្នន័យ','Database Backup')],
     ['users', 'users.php', 'users-round', staffL('គ្រប់គ្រងគណនី','User Management')],

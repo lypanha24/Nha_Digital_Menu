@@ -2,13 +2,61 @@
 declare(strict_types=1);
 require_once __DIR__."/staff_language.php";
 
-function systemSettings(): array
+function ensureShopKhqrColumns(PDO $pdo): void
+{
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        if (!$pdo->query("SHOW COLUMNS FROM system_settings LIKE 'khqr_path'")->fetchColumn()) {
+            $pdo->exec('ALTER TABLE system_settings ADD COLUMN khqr_path VARCHAR(255) NULL DEFAULT NULL AFTER logo_mime');
+        }
+        if (!$pdo->query("SHOW COLUMNS FROM system_settings LIKE 'khqr_mime'")->fetchColumn()) {
+            $pdo->exec('ALTER TABLE system_settings ADD COLUMN khqr_mime VARCHAR(60) NULL DEFAULT NULL AFTER khqr_path');
+        }
+        if (!$pdo->query("SHOW COLUMNS FROM system_settings LIKE 'hide_unavailable'")->fetchColumn()) {
+            $pdo->exec('ALTER TABLE system_settings ADD COLUMN hide_unavailable TINYINT(1) NOT NULL DEFAULT 1 AFTER khqr_mime');
+        }
+    } catch (Throwable $e) {
+        error_log('ensureShopKhqrColumns failed: ' . $e->getMessage());
+    }
+}
+
+function systemSettings(bool $refresh = false): array
 {
     static $settings = null;
-    if ($settings === null) {
-        $settings = getDB()->query('SELECT id,shop_name,phone,address,receipt_footer,exchange_rate,public_base_url,theme_color,display_mode,SHA2(logo_path,256) AS logo_version FROM system_settings WHERE id=1')->fetch();
+    if ($settings === null || $refresh) {
+        $pdo = getDB();
+        ensureShopKhqrColumns($pdo);
+        $settings = $pdo->query('SELECT id,shop_name,phone,address,receipt_footer,exchange_rate,public_base_url,theme_color,display_mode,logo_path,khqr_path,hide_unavailable,SHA2(logo_path,256) AS logo_version,SHA2(khqr_path,256) AS khqr_version FROM system_settings WHERE id=1')->fetch();
     }
     return $settings;
+}
+
+function hideUnavailableItems(): bool
+{
+    return (int)(systemSettings()['hide_unavailable'] ?? 1) === 1;
+}
+
+function shopKhqrUrl(string $prefix = ''): string
+{
+    $version = systemSettings()['khqr_version'] ?? null;
+    if ($version) return $prefix . 'brand-logo.php?type=khqr&v=' . $version;
+    return '';
+}
+
+function ensureMenuBadgeColumn(PDO $pdo): void
+{
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        if (!$pdo->query("SHOW COLUMNS FROM menu_items LIKE 'badge_type'")->fetchColumn()) {
+            $pdo->exec('ALTER TABLE menu_items ADD COLUMN badge_type VARCHAR(16) NOT NULL DEFAULT "" AFTER is_popular');
+        }
+    } catch (Throwable $e) {
+        error_log('ensureMenuBadgeColumn failed: ' . $e->getMessage());
+    }
 }
 
 function shopName(): string

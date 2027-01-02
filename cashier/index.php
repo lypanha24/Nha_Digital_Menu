@@ -83,7 +83,7 @@ $statuses=['PENDING'=>staffT('រង់ចាំ'),'PREPARING'=>staffT('កំ�
         <div class="cashier-order-total"><span><?= e(staffT("សរុប Order")) ?></span><strong><?= formatPrice($order['total_amount']) ?></strong></div>
       </article>
       <?php endforeach; ?>
-      <?php if ($orders): ?><div class="cashier-bill-total"><span><?= e(staffT("សរុប")) ?> <?= count($orders) ?> <?= e(staffL("កម្ម៉ង់", "Order")) ?></span><strong><?= usdCents($gross) ?></strong></div><?php endif; ?>
+      <?php if ($orders): ?><div class="cashier-bill-total"><span><?= e(staffT("សរុប")) ?> <?= count($orders) ?> <?= e(staffL("កម្ម៉ង់", "Order")) ?></span><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><a class="cashier-secondary" href="invoice?table=<?= rawurlencode($selected) ?>" target="_blank" rel="noopener" data-ui-icon="printer"><?= e(staffT("បោះពុម្ព Invoice")) ?></a><strong><?= usdCents($gross) ?></strong></div></div><?php endif; ?>
     </section>
     <?php if ($orders): ?>
     <section class="cashier-panel cashier-payment-panel">
@@ -121,6 +121,12 @@ $statuses=['PENDING'=>staffT('រង់ចាំ'),'PREPARING'=>staffT('កំ�
           <fieldset class="checkout-choice"><legend><?= e(staffT("រូបិយប័ណ្ណ")) ?></legend><div class="checkout-options"><label><input name="currency" type="radio" value="USD" checked><span>USD ($)</span></label><label><input name="currency" type="radio" value="KHR"><span>KHR (៛)</span></label></div></fieldset>
           <label class="checkout-field"><?= e(staffT("ចំនួនប្រាក់ទទួល")) ?><div class="checkout-split"><input id="received" type="text" inputmode="decimal" placeholder="0.00" required><button type="button" id="exactAmount" class="cashier-secondary" data-ui-icon="wallet"><?= e(staffT("គ្រប់ចំនួន")) ?></button></div></label>
           <div id="khqrFields" hidden>
+            <?php $khqrImg = shopKhqrUrl('../'); if ($khqrImg !== ''): ?>
+            <div class="cashier-khqr-card">
+              <img src="<?= e($khqrImg) ?>" alt="Shop KHQR" loading="lazy">
+              <small><?= e(staffT("បង្ហាញ QR នេះឱ្យភ្ញៀវស្កេនបង់លុយ")) ?></small>
+            </div>
+            <?php endif; ?>
             <p class="cashier-warning"><?= e(staffT("ត្រូវផ្ទៀងផ្ទាត់ប្រាក់ចូលក្នុង Banking App ដោយផ្ទាល់ មុនបញ្ជាក់។")) ?></p>
             <label class="checkout-field"><?= e(staffT("លេខយោងការផ្ទេរ (Transaction ref)")) ?><input id="transferRef" type="text" maxlength="100" autocomplete="off"></label>
             <label class="checkout-confirm"><input type="checkbox" id="transferConfirmed"> <?= e(staffT("ខ្ញុំបានផ្ទៀងផ្ទាត់ថាប្រាក់បានចូលគណនី។")) ?></label>

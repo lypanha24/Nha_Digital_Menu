@@ -21,22 +21,34 @@ $input = getJsonInput();
 $pdo = getDB();
 $saved = telegramSettings($pdo);
 
+$target = ($input['target'] ?? 'orders') === 'report' ? 'report' : 'orders';
 $token = is_string($input['bot_token'] ?? null) ? trim($input['bot_token']) : '';
 $chatId = is_string($input['chat_id'] ?? null) ? trim($input['chat_id']) : '';
 
 if ($token === '') $token = $saved['bot_token'];
-if ($chatId === '') $chatId = $saved['chat_id'];
+if ($chatId === '') {
+    $chatId = $target === 'report'
+        ? ($saved['report_chat_id'] !== '' ? $saved['report_chat_id'] : $saved['chat_id'])
+        : $saved['chat_id'];
+}
 
 if ($token === '' || $chatId === '') {
     jsonResponse(['success' => false, 'message' => staffT('សូមបញ្ចូល Telegram Bot Token និង Chat ID ជាមុនសិន។')], 400);
 }
 
-$msg = implode("\n", [
-    '✅ <b>Telegram Bot ភ្ជាប់ជោគជ័យ!</b>',
-    '🏪 <b>' . tgEsc(shopName()) . '</b>',
-    'ប្រព័ន្ធនឹងផ្ញើដំណឹងស្វ័យប្រវត្តិមកទីនេះពេលមាន Order ថ្មី, សំណើភ្ញៀវ ឬការទូទាត់។',
-    '🕒 ' . date('Y-m-d H:i:s'),
-]);
+$msg = $target === 'report'
+    ? implode("\n", [
+        '✅ <b>Group របាយការណ៍ថៅកែ ភ្ជាប់ជោគជ័យ!</b>',
+        '🏪 <b>' . tgEsc(shopName()) . '</b>',
+        '📊 Group នេះនឹងទទួលតែការទូទាត់ Cashier និងរបាយការណ៍លក់ប៉ុណ្ណោះ (គ្មាន Alert កម្ម៉ង់រំខាន)។',
+        '🕒 ' . date('Y-m-d H:i:s'),
+    ])
+    : implode("\n", [
+        '✅ <b>Group កម្ម៉ង់ និងសំណើភ្ញៀវ ភ្ជាប់ជោគជ័យ!</b>',
+        '🏪 <b>' . tgEsc(shopName()) . '</b>',
+        '🛎 Group នេះនឹងទទួលដំណឹងពេលមាន Order ថ្មី និងសំណើហៅបុគ្គលិក។',
+        '🕒 ' . date('Y-m-d H:i:s'),
+    ]);
 
 $res = telegramSendMessage($msg, $token, $chatId, $pdo);
 if (!$res['ok']) {

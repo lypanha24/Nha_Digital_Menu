@@ -49,11 +49,20 @@ $users = queryAdmin('SELECT id, username, full_name, role, is_active, change_req
   <?php include __DIR__ . '/_sidebar.php'; ?>
   <main class="admin-content">
 
-    <h1><?= e(staffT("គ្រប់គ្រងគណនី")) ?></h1>
-    <?php if ($flash): ?><p class="alert <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status"><?= e($flash) ?></p><?php endif; ?>
-    <div class="admin-toolbar no-print">
-          <a class="btn btn-primary modal-add" href="users?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បង្កើតគណនី")) ?></a>
+    <header class="admin-page-head no-print">
+      <div class="admin-page-head-left">
+        <div class="admin-page-title-row">
+          <h1><?= e(staffT("គ្រប់គ្រងគណនី")) ?></h1>
+          <span class="admin-count-pill"><?= count($users) ?> <?= e(staffL("គណនី", "accounts")) ?></span>
         </div>
+        <p class="admin-page-sub"><?= e(staffL("គ្រប់គ្រងគណនីម្ចាស់ហាង និងបុគ្គលិក សិទ្ធិប្រើប្រាស់ និងសុវត្ថិភាពពាក្យសម្ងាត់", "Manage owner and staff accounts, roles, and access control")) ?></p>
+      </div>
+      <div class="admin-page-actions">
+        <a class="btn btn-primary modal-add" href="users?new=1" data-modal-open data-ui-icon="plus"><?= e(staffT("បង្កើតគណនី")) ?></a>
+        <a class="btn btn-outline-primary" href="report-export?type=staff_directory" data-ui-icon="download"><?= e(staffL("Export (.CSV)", "Export (.CSV)")) ?></a>
+      </div>
+    </header>
+    <?php if ($flash): ?><p class="alert <?= $flashType === 'error' ? 'alert-danger' : 'alert-success' ?>" data-admin-notice="<?= e($flashType) ?>" role="status"><?= e($flash) ?></p><?php endif; ?>
         <dialog class="admin-modal " id="admin-editor" aria-labelledby="editor-title"
           data-auto-open="<?= ($_SERVER['REQUEST_METHOD'] === 'GET' && ($editing || isset($_GET['new']))) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save') ? '1' : '0' ?>"
           data-reset-url="users" data-editing="<?= $editing || $_SERVER['REQUEST_METHOD'] === 'POST' ? '1' : '0' ?>">
@@ -106,19 +115,21 @@ $users = queryAdmin('SELECT id, username, full_name, role, is_active, change_req
           <tr class="detail-row" data-row-detail="<?= e(json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>">
             <td class="row-primary"><strong><?= e($user['full_name']) ?></strong></td>
             <td class="row-secondary"><?= e($user['username']) ?></td>
-            <td class="row-role"><span class="detail-badge detail-badge--neutral"><?= e(ucfirst($user['role'])) ?></span></td>
-            <td class="row-state"><span class="detail-badge detail-badge--<?= e($tone) ?>"><?= e($status) ?></span></td>
+            <td class="row-role"><span class="admin-pill <?= $user['role'] === 'owner' ? 'is-info' : 'is-neutral' ?>"><?= e(ucfirst($user['role'])) ?></span></td>
+            <td class="row-state"><span class="admin-pill is-<?= e($tone) ?>"><?= e($status) ?></span></td>
             <td class="row-actions">
-            <?php if ((int)$user['id'] === $_SESSION['admin_id']): ?>
-              <a class="account-password-link" href="password" data-ui-icon="key-round"><?= e(staffT("ប្ដូរពាក្យសម្ងាត់")) ?></a>
-            <?php else: ?>
-              <a class="edit-link" href="?edit=<?= (int)$user['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
-              <form method="post" style="display:inline" data-confirm="<?= e(staffT("ប្ដូរស្ថានភាពគណនីនេះ?")) ?>">
-                <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
-                <input type="hidden" name="id" value="<?= (int)$user['id'] ?>">
-                <button class="btn-icon" name="action" value="<?= $user['is_active'] ? 'disable' : 'enable' ?>" data-ui-icon="power"><?= $user['is_active'] ? staffT('បិទ') : staffT('បើកវិញ') ?></button>
-              </form>
-            <?php endif; ?>
+              <div class="row-actions-inline">
+              <?php if ((int)$user['id'] === $_SESSION['admin_id']): ?>
+                <a class="account-password-link" href="password" data-ui-icon="key-round"><?= e(staffT("ប្ដូរពាក្យសម្ងាត់")) ?></a>
+              <?php else: ?>
+                <a class="edit-link" href="?edit=<?= (int)$user['id'] ?>" data-ui-icon="pencil"><?= e(staffT("កែប្រែ")) ?></a>
+                <form method="post" data-confirm="<?= e(staffT("ប្ដូរស្ថានភាពគណនីនេះ?")) ?>">
+                  <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                  <input type="hidden" name="id" value="<?= (int)$user['id'] ?>">
+                  <button class="btn-icon <?= $user['is_active'] ? 'act-warn' : 'act-success' ?>" name="action" value="<?= $user['is_active'] ? 'disable' : 'enable' ?>" data-ui-icon="power"><?= $user['is_active'] ? staffT('បិទ') : staffT('បើកវិញ') ?></button>
+                </form>
+              <?php endif; ?>
+              </div>
             </td>
             <td class="row-chevron"><button type="button" class="detail-trigger" data-row-open aria-label="<?= e(staffT("មើលព័ត៌មានលម្អិត")) ?>" data-ui-icon="chevron-right"></button></td>
           </tr>

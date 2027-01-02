@@ -1,5 +1,5 @@
 (() => {
-  if (!document.querySelector('[data-row-detail]')) return;
+  if (!document.querySelector('[data-row-detail], [data-detail-table]')) return;
 
   const dialog = document.createElement('dialog');
   dialog.id = 'row-detail-dialog';
